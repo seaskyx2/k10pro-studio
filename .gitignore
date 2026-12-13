@@ -1,0 +1,30 @@
+# Python / OS / Env
+__pycache__/
+*.py[cod]
+*.pyo
+.DS_Store
+venv/
+.venv/
+.env
+
+# Firmware, Flash dumps, Apps, Backups & Radio data (never commit binary/personal dumps)
+backup-*/
+backups/
+stock/
+firmware-*/
+pending_apps/
+recordings/
+sstv_gallery/
+*.bin
+*.img
+*.app
+*.zip
+*.wav
+*.png
+*.jsonl
+station_config.json
+aprs_cache.json
+tle_cache.json
+ble_device.json
+sstv_gallery.json
+!docs/*.png

@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>泉盛 K10 Pro Studio v4.0 · 无线电工作台</title>
+  <style>
+    :root {
+      --bg: #0c1117;
+      --panel: #151c24;
+      --panel-2: #1c2530;
+      --border: #2a3644;
+      --text: #e6edf3;
+      --muted: #8b9bb0;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1320px; margin: 0 auto; padding: 16px 18px 54px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
+    }
+    .top-bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+    .vfo-box {
+      background: #080c10; border: 1px solid #263544; border-radius: 10px;
+      padding: 12px 18px; min-width: 280px;
+    }
+    .vfo-freq {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 32px; font-weight: 800; color: #38bdf8; letter-spacing: 1px;
+    }
+    .vfo-meta { font-size: 13px; color: var(--muted); display: flex; gap: 10px; align-items: center; margin-top: 2px; }
+    .smeter-wrap { min-width: 230px; flex: 1; max-width: 360px; }
+    .smeter-bar {
+      height: 10px; background: #0a0f14; border: 1px solid var(--border);
+      border-radius: 999px; overflow: hidden; margin: 6px 0;
+    }
+    .smeter-fill { height: 100%; width: 6%; background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444); transition: width 0.2s; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2);
+    }
+    .badge.ok { border-color: rgba(34,197,94,0.45); color: #86efac; background: rgba(34,197,94,0.12); }
+    .badge.warn { border-color: rgba(245,158,11,0.45); color: #fcd34d; background: rgba(245,158,11,0.12); }
+    .badge.off { border-color: rgba(239,68,68,0.45); color: #fca5a5; background: rgba(239,68,68,0.12); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    button, .btn {
+      cursor: pointer; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; transition: all 0.14s;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    }
+    button:hover, .btn:hover { border-color: var(--accent); color: #fff; }
+    button.primary, .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.primary:hover, .btn.primary:hover { background: #0ea5e9; }
+    button.danger { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .ble-card {
+      background: linear-gradient(90deg, rgba(14,165,233,0.08), rgba(34,197,94,0.06));
+    }
+    .ble-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+    .af-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    @media (max-width: 780px) { .af-grid { grid-template-columns: 1fr; } }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab {
+      padding: 9px 15px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { background: var(--panel-2); color: #fff; border-color: var(--accent); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .radar-layout { display: grid; grid-template-columns: 1fr 330px; gap: 16px; align-items: start; }
+    .sat-layout { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 960px) { .radar-layout, .sat-layout { grid-template-columns: 1fr; } }
+    .radar-canvases { display: flex; flex-direction: column; gap: 8px; }
+    canvas {
+      width: 100%; background: #070b10; border: 1px solid var(--border);
+      border-radius: 8px; display: block;
+    }
+    .hits-list { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .hit-card {
+      background: #10161d; border: 1px solid var(--border); border-radius: 8px;
+      padding: 9px 11px; cursor: pointer; transition: border-color 0.15s;
+    }
+    .hit-card:hover { border-color: var(--accent); }
+    .hit-card.holding { border-color: var(--green); background: rgba(34,197,94,0.1); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .sat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .sstv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .sstv-card {
+      background: #10161d; border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    }
+    .sstv-card img { width: 100%; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; display: block; }
+    .stat-box { background: #10161d; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .stat-val { font-size: 20px; font-weight: 800; color: var(--accent); font-family: ui-monospace, monospace; }
+    .preset-group h3 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; }
+    .preset-group p { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+    .ch-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+    .ch-btn {
+      text-align: left; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; background: #10161d;
+    }
+    .ch-btn .name { font-size: 13px; font-weight: 700; }
+    .ch-btn .sub { font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; }
+    input, select {
+      background: #0c1117; border: 1px solid var(--border); color: var(--text);
+      border-radius: 7px; padding: 7px 10px; font-size: 13px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 7px 8px; text-align: left; }
+    th { color: var(--muted); background: var(--panel-2); position: sticky; top: 0; }
+    .table-wrap { max-height: 380px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    code { background: #0c1117; padding: 2px 6px; border-radius: 4px; color: #93c5fd; font-size: 12px; }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 99; max-width: 440px;
+      background: #1e293b; border: 1px solid var(--accent); color: #fff;
+      padding: 11px 15px; border-radius: 10px; font-size: 13px; display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Live VFO + S-Meter -->
+    <div class="card top-bar">
+      <div>
+        <div class="row" style="margin-bottom:8px;">
+          <strong style="font-size:17px;">泉盛 K10 Pro Studio v4.0 · 无线电工作台</strong>
+          <span class="badge ok" id="usbBadge"><span class="dot"></span>检测中</span>
+          <span class="badge warn">已全段硬件禁发 (F Lock) · 只听不发</span>
+        </div>
+        <div class="vfo-box">
+          <div class="vfo-freq" id="vfoFreq">144.64000</div>
+          <div class="vfo-meta">
+            <span id="vfoMode">FM</span>
+            <span>·</span>
+            <span id="vfoName">APRS-CN</span>
+            <span>·</span>
+            <span id="vfoSq">静噪 1</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="smeter-wrap">
+        <div class="row" style="justify-content:space-between;">
+          <span class="muted">实时信号强度 (S表)</span>
+          <strong id="dbmText" style="font-family:monospace;">-130 dBm</strong>
+        </div>
+        <div class="smeter-bar"><div class="smeter-fill" id="dbmBar"></div></div>
+        <div class="row" style="justify-content:space-between;">
+          <span class="muted" id="batText">电池: --</span>
+          <label class="muted"><input type="checkbox" id="chkMeter" /> 实时刷新信号</label>
+        </div>
+        <div class="muted" id="appsText" style="margin-top:6px;">已装扩展: 检查中...</div>
+      </div>
+
+      <div class="row" style="flex-direction:column;align-items:flex-end;">
+        <button id="btnRefreshStatus">🔄 刷新电台状态</button>
+        <div class="muted" id="fwText">固件: --</div>
+      </div>
+    </div>
+
+    <!-- BLE Audio Live Player + Real-time Audio Spectrogram -->
+    <div class="card ble-card">
+      <div class="ble-top">
+        <div style="flex:1;min-width:290px;">
+          <div class="row">
+            <strong>🔊 蓝牙实时收听 &amp; 音频声谱仪</strong>
+            <span class="badge off" id="bleBadge"><span class="dot"></span>未连接蓝牙</span>
+            <span class="muted" id="bleStat">电台音频: 关 | 帧: 0</span>
+          </div>
+          <div class="row" style="margin-top:6px;">
+            <span class="muted">音量电平</span>
+            <div class="smeter-bar" style="width:140px;margin:0;"><div class="smeter-fill" id="audioMeterBar" style="width:0%;"></div></div>
+            <span class="muted" id="audioMeterVal" style="width:36px;">0%</span>
+            <span class="badge off" id="pcmPlayerBadge">网页播放未启动</span>
+          </div>
+          <div class="muted" style="margin-top:5px;">
+            长按机身 <code>侧键2</code> 开蓝牙。固件仅在<strong>静噪打开（有信号或点「试听 2.5 秒」）</strong>时传音频且不关机身喇叭；收到语音超过 0.8s 自动录音。
+          </div>
+        </div>
+        <div class="row">
+          <button class="primary" id="bleConnBtn">🔵 连接蓝牙收听</button>
+          <button id="btnTestSq">🔊 试听 2.5 秒 (开静噪)</button>
+          <button id="btnBleDisc">断开</button>
+          <span class="muted">音量</span>
+          <input type="range" id="bleVol" min="0" max="200" value="120" style="width:90px;" />
+          <span class="muted" id="bleVolVal" style="width:40px;">120%</span>
+        </div>
+      </div>
+      <div class="af-grid">
+        <div>
+          <div class="muted" style="margin-bottom:4px;">🎵 实时音频频谱 (0–4000 Hz · 1200/2200Hz APRS / 1500–2300Hz SSTV)</div>
+          <canvas id="afSpecCanvas" width="580" height="82"></canvas>
+        </div>
+        <div>
+          <div class="muted" style="margin-bottom:4px;">🌈 实时声谱瀑布图（摩尔斯/APRS/SSTV 声音指纹一目了然）</div>
+          <canvas id="afWfCanvas" width="580" height="82"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs" id="mainTabs">
+      <div class="tab active" data-tab="radar">📡 实时雷达 &amp; 遥控</div>
+      <div class="tab" data-tab="sat">🛰️ 卫星追星 &amp; 多普勒</div>
+      <div class="tab" data-tab="decoder">🎛️ 数字解码 &amp; SSTV 画廊</div>
+      <div class="tab" data-tab="horizon">🗺️ 无线电视野 &amp; 探空气球</div>
+      <div class="tab" data-tab="rflog">📋 RF 审计 &amp; 录音库</div>
+      <div class="tab" data-tab="guide">📘 机身 App 与全攻略</div>
+    </div>
+
+    <!-- TAB 1: Radar & Remote Tune -->
+    <div class="tab-pane active" id="pane-radar">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+          <div class="row">
+            <strong style="font-size:15px;">📡 周围信号侦测雷达 &amp; 实时彩色瀑布图</strong>
+            <span class="badge off" id="radarBadge"><span class="dot"></span>待机中</span>
+          </div>
+          <div class="row">
+            <select id="radarProfile"></select>
+            <span class="muted">触发阈值</span>
+            <input type="range" id="radarThresh" min="4" max="18" value="8" style="width:90px;" />
+            <span id="thVal" class="muted" style="width:42px;">+8dB</span>
+            <label class="muted"><input type="checkbox" id="radarAutoHold" checked /> 抓到信号自动驻留听</label>
+            <button class="primary" id="btnRadarStart">▶️ 启动雷达</button>
+            <button class="danger" id="btnRadarStop" disabled>⏹ 停止</button>
+            <button id="btnRadarClear">清空记录</button>
+          </div>
+        </div>
+
+        <div class="radar-layout">
+          <div class="radar-canvases">
+            <canvas id="specCanvas" width="880" height="170" style="cursor:crosshair;" title="点击任意频率柱即可秒切过去收听"></canvas>
+            <canvas id="wfCanvas" width="880" height="180" style="cursor:crosshair;" title="实时彩色瀑布图，点击任意位置秒切收听"></canvas>
+            <div class="row" style="justify-content:space-between;">
+              <span class="muted" id="radarMeta">点击「启动雷达」后，电台将自动巡航周围频点并在图上实时高亮冒出的信号</span>
+              <span class="muted" id="radarStats">轮次: 0 · 底噪: -- dBm</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+              <strong>🎯 已捕获周围信号榜</strong>
+              <span class="muted" id="hitCount">0 个活跃信号</span>
+            </div>
+            <div class="hits-list" id="hitsList">
+              <div class="muted" style="padding:12px;background:#10161d;border-radius:8px;border:1px solid var(--border);">
+                等待雷达捕获周围信号...
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <div class="row">
+            <strong>🎛️ 毫秒级手动调频</strong>
+            <input type="number" id="inFreq" step="0.005" value="144.64" style="width:120px;" />
+            <span class="muted">MHz</span>
+            <select id="inMode">
+              <option value="AM">AM (民航)</option>
+              <option value="FM" selected>FM (宽带)</option>
+              <option value="NFM">NFM (窄带409)</option>
+              <option value="USB">USB (单边带)</option>
+            </select>
+            <span class="muted">静噪</span>
+            <input type="range" id="inSq" min="0" max="9" value="1" />
+            <span id="sqVal" style="width:16px;">1</span>
+            <button class="primary" id="btnManualTune">⚡ 秒切频率</button>
+          </div>
+          <span class="muted">手动切台会自动暂停扫描与追星</span>
+        </div>
+      </div>
+
+      <div class="grid-2" id="presetWall"></div>
+    </div>
+
+    <!-- TAB 2: Satellite Tracker & Auto Doppler -->
+    <div class="tab-pane" id="pane-sat">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+          <div class="row">
+            <strong style="font-size:15px;">🛰️ 卫星实时位置 &amp; 全自动多普勒追星 (CelesTrak + SGP4)</strong>
+            <span class="badge off" id="dopplerBadge"><span class="dot"></span>未追踪</span>
+            <span class="muted" id="tleMeta">TLE: 检查中...</span>
+          </div>
+          <div class="row">
+            <button id="btnRefreshTle">🌐 刷新 CelesTrak 轨道根数</button>
+            <button id="btnRefreshSat">🔄 刷新过境预测</button>
+            <button class="danger" id="btnStopDoppler" disabled>⏹ 停止多普勒追星</button>
+          </div>
+        </div>
+
+        <div class="sat-grid" id="satLiveGrid"></div>
+
+        <div class="sat-layout">
+          <div>
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong>🧭 天空极坐标轨道雷达 (Skyplot)</strong>
+              <span class="muted" id="skyLabel">点击右侧任意过境预览轨迹</span>
+            </div>
+            <canvas id="skyCanvas" width="360" height="360"></canvas>
+            <div class="muted" style="margin-top:6px;">
+              中心代表头顶正上方 (90°)，最外圈代表地平线 (0°)。启动「自动多普勒追星」后，过境期间每秒自动按径向速度微调对讲机频率。
+            </div>
+          </div>
+
+          <div>
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong>📅 本地未来 24 小时过境预报 (仰角 ≥ 10°)</strong>
+              <span class="muted">点击行高亮轨道 · 点按钮追星</span>
+            </div>
+            <div class="table-wrap" style="max-height:360px;">
+              <table>
+                <thead>
+                  <tr><th>过境开始</th><th>最高/结束</th><th>时长</th><th>最高仰角</th><th>卫星 / 下行</th><th>操作</th></tr>
+                </thead>
+                <tbody id="satPassesTbody"><tr><td colspan="6" class="muted">正在计算未来 24 小时过境...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Digital Decoders & SSTV Gallery -->
+    <div class="tab-pane" id="pane-decoder">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+          <div class="row">
+            <strong style="font-size:15px;">🎛️ 实时数字信号解码台 (multimon-ng · APRS / DTMF / POCSAG)</strong>
+            <span class="badge off" id="decBadge"><span class="dot"></span>未运行</span>
+          </div>
+          <div class="row">
+            <button class="primary" id="btnDecStart">▶️ 启动实时解码 (订阅蓝牙音频)</button>
+            <button class="danger" id="btnDecStop" disabled>⏹ 停止</button>
+            <button id="btnDecClear">清空消息</button>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="stat-box"><div class="muted">实时解码 APRS 包</div><div class="stat-val" id="decCntAprs">0</div></div>
+          <div class="stat-box"><div class="muted">捕获 DTMF 按键数</div><div class="stat-val" id="decCntDtmf">0</div></div>
+          <div class="stat-box"><div class="muted">解码 POCSAG 寻呼</div><div class="stat-val" id="decCntPocsag">0</div></div>
+        </div>
+        <div class="table-wrap" style="max-height:260px;">
+          <table>
+            <thead>
+              <tr><th>时间</th><th>协议</th><th>来源</th><th>解析内容</th><th>原始报文</th></tr>
+            </thead>
+            <tbody id="decTbody"><tr><td colspan="5" class="muted">启动实时解码或在「录音库」对历史 WAV 一键解码</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+          <div>
+            <strong style="font-size:15px;">📺 ISS 太空明信片 SSTV 图片解码画廊 (Robot36 / PD120)</strong>
+            <div class="muted">支持从接收录音一键解出彩色 SSTV 图片，或上传本地 WAV 文件解码。</div>
+          </div>
+          <div class="row">
+            <select id="sstvModeSel">
+              <option value="auto" selected>自动识别 VIS (Robot36/PD120)</option>
+              <option value="robot36">强制 Robot36 (320×240)</option>
+              <option value="pd120">强制 PD120 (640×496)</option>
+            </select>
+            <input type="file" id="sstvFileInput" accept=".wav,audio/wav" style="max-width:210px;" />
+            <button class="primary" id="btnSstvUpload">📤 上传 WAV 解码</button>
+            <button id="btnSstvSelftest">🧪 自检合成与解码测试图</button>
+          </div>
+        </div>
+        <div class="sstv-grid" id="sstvGalleryGrid">
+          <div class="muted">暂无已解码 SSTV 图片（可点右侧「自检合成与解码测试图」立刻体验）</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: APRS Horizon Map + APRS-IS + Radiosondes -->
+    <div class="tab-pane" id="pane-horizon">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+          <div class="row">
+            <strong style="font-size:15px;">🗺️ 无线电视野地图 &amp; APRS-IS 盲区对照</strong>
+            <span class="muted" id="aprsSyncText">上次读取: 未同步</span>
+          </div>
+          <div class="row">
+            <button class="primary" id="btnTuneAprs">📡 切到 144.640 守听</button>
+            <button class="primary" id="btnSyncAprs">🔄 从电台读取全部 240 条日志</button>
+            <button id="btnToggleAprsIs">🌐 开启 APRS-IS 对照</button>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;padding:10px 12px;background:#10161d;border:1px solid var(--border);border-radius:9px;">
+          <div class="row">
+            <span class="muted">接收点坐标 (WGS-84)</span>
+            <input type="text" id="homeLabel" value="本地接收点" style="width:100px;" placeholder="名称" />
+            <input type="number" id="homeLat" step="0.0001" value="39.9042" style="width:105px;" />
+            <input type="number" id="homeLon" step="0.0001" value="116.4074" style="width:110px;" />
+            <button id="btnSaveHome">💾 保存位置</button>
+          </div>
+          <div class="row">
+            <span class="badge off" id="aprsIsBadge"><span class="dot"></span>APRS-IS 未开启</span>
+            <button id="btnViewPolar" class="primary">🎯 极坐标视野雷达 (纯离线)</button>
+            <button id="btnViewTile">🌍 实时地图底图 (可拖拽缩放)</button>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="stat-box"><div class="muted">本地直收/实时解码帧</div><div class="stat-val" id="stTotal">0</div></div>
+          <div class="stat-box"><div class="muted">直收坐标台站 / APRS-IS 周边</div><div class="stat-val" id="stStations">0</div></div>
+          <div class="stat-box"><div class="muted">最远直收纪录</div><div class="stat-val" id="stFar">--</div></div>
+          <div class="stat-box"><div class="muted">最优无遮挡方向</div><div class="stat-val" id="stBestDir">--</div></div>
+        </div>
+
+        <div style="position:relative;">
+          <canvas id="polarCanvas" width="1180" height="500" style="cursor:pointer;"></canvas>
+          <canvas id="tileCanvas" width="1180" height="500" style="display:none;cursor:grab;"></canvas>
+          <div id="tileControls" style="display:none;position:absolute;right:14px;top:14px;gap:6px;flex-direction:column;">
+            <button id="btnZoomIn">➕</button>
+            <button id="btnZoomOut">➖</button>
+            <button id="btnResetTile">🎯 回到接收点</button>
+          </div>
+        </div>
+        <div class="muted" style="margin-top:8px;">
+          图例：实线/蓝橙箭头 = 本机天线直收或中继收到；虚线灰绿点 = APRS-IS 互联网在线但暂未直收到的周边台站（用于分析接收盲区）。
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <strong>🎈 周边 500km 高空气象探空气球实时雷达 (SondeHub 只读)</strong>
+          <button id="btnRefreshSondes">🔄 刷新气球位置</button>
+        </div>
+        <div class="table-wrap" style="max-height:220px;">
+          <table>
+            <thead>
+              <tr><th>序列号</th><th>型号</th><th>频率 MHz</th><th>海拔/温度</th><th>距接收点位置</th><th>操作</th></tr>
+            </thead>
+            <tbody id="sondesTbody"><tr><td colspan="6" class="muted">点击「刷新气球位置」查看当前升空的高空探空气球</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <strong>📜 收到的 APRS 原始日志明细（Flash 240 槽 + 蓝牙实时解码）</strong>
+          <span class="muted">支持明文 / Base-91 压缩 / 严格校验 Mic-E</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>时间</th><th>呼号</th><th>类型</th><th>距离/方位</th><th>中继路径</th><th>原始报文</th></tr>
+            </thead>
+            <tbody id="aprsTbody"><tr><td colspan="6" class="muted">暂无 APRS 记录</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: RF Activity Log & Recordings -->
+    <div class="tab-pane" id="pane-rflog">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+          <div>
+            <strong>📋 服务端 RF 射频活动审计日志（含分段录音防 OOM）</strong>
+            <div class="muted">自动汇总「信号雷达捕获」、「蓝牙语音录音」与「单频挂机守听」的每次真实无线电活动。</div>
+          </div>
+          <div class="row">
+            <a class="btn primary" href="/api/rflog/export.csv">⬇️ 导出 CSV 报表</a>
+            <button class="danger" id="btnClearRfLog">🗑️ 清空日志</button>
+          </div>
+        </div>
+
+        <div class="row" style="justify-content:space-between;padding:10px 12px;margin-bottom:14px;background:#10161d;border:1px solid var(--border);border-radius:9px;">
+          <div class="row">
+            <strong>🌙 单频挂机守听审计</strong>
+            <span class="badge off" id="watcherBadge"><span class="dot"></span>未运行</span>
+            <span class="muted">最低门限 (dBm)</span>
+            <input type="number" id="watchThresh" value="-95" style="width:76px;" />
+            <span class="muted" id="watcherMeta">自适应底噪 + 载波噪声双重过滤，防止纯底噪误报</span>
+          </div>
+          <div class="row">
+            <button class="primary" id="btnWatchStart">▶️ 启动挂机审计</button>
+            <button class="danger" id="btnWatchStop" disabled>⏹ 停止</button>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="stat-box"><div class="muted">累计射频活动次数</div><div class="stat-val" id="rfCnt">0</div></div>
+          <div class="stat-box"><div class="muted">累计有效通话/活动秒数</div><div class="stat-val" id="rfDur">0s</div></div>
+          <div class="stat-box"><div class="muted">历史最强信号峰值</div><div class="stat-val" id="rfPeak">-- dBm</div></div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>开始时间</th><th>持续</th><th>频率 / 名称</th><th>模式</th><th>峰值 dBm</th><th>来源</th><th>录音回放</th></tr>
+            </thead>
+            <tbody id="rfTbody"><tr><td colspan="7" class="muted">暂无活动记录</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <strong>🎙️ 自动语音录音文件库（支持 Range 拖拽 + 一键数字/SSTV 解码）</strong>
+          <button id="btnRefreshRecs">🔄 刷新</button>
+        </div>
+        <div id="recBox" class="muted">暂无录音（连上蓝牙收到说话声超过 0.8 秒会自动保存）</div>
+      </div>
+    </div>
+
+    <!-- TAB 6: Guide -->
+    <div class="tab-pane" id="pane-guide">
+      <div class="card" style="line-height:1.8;">
+        <h3 style="margin-top:0;color:var(--accent);">📱 本机已安装的固件扩展 App 清单（机身按 <code># + 6</code> 打开）</h3>
+        <div id="installedAppsGrid" class="sat-grid" style="margin-bottom:14px;"></div>
+
+        <h3 style="color:var(--accent);">✨ v4.0 常用玩机指南（全硬件只听不发）</h3>
+        <ul>
+          <li><strong>🛰️ 全自动多普勒追星</strong>：进「卫星追星」页，找未来 24 小时里<strong>最高仰角 &gt; 25°</strong> 的 ISS / SO-50 / NOAA 过境，点「🛰️ 追星」，电脑会自动每秒微调频率补偿多普勒频偏。</li>
+          <li><strong>📺 收 ISS 太空明信片</strong>：ISS SSTV 活动期间（145.800 MHz FM）自动录下的音频，可在「录音库」直接点「📺 解 SSTV」变成图片收藏。</li>
+          <li><strong>🗺️ 对比视野盲区</strong>：在「无线电视野」打开「🌐 开启 APRS-IS 对照」，绿色虚线点是周围有但天线暂未直收到的台站，可用于分析各方向遮挡盲区。</li>
+          <li><strong>📱 小屏原生黑科技</strong>：机身按 <code># + 6</code> 可直接用 <code>CWDecode</code> 解莫尔斯电码、<code>POCSAGRX</code> 看寻呼、<code>SSTV</code> 小屏收图、<code>SondeRS41</code> 解探空气球、还有 <code>Tetris / Snake</code> 小游戏。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    let radarTimer = null;
+    let meterTimer = null;
+    let watcherTimer = null;
+    let satTimer = null;
+    let decTimer = null;
+    let blePollTimer = null;
+    const inFlight = { radar: false, meter: false, watcher: false, sat: false, dec: false, ble: false };
+
+    let lastRadarState = null;
+    let aprsData = null;
+    let mapViewMode = "polar";
+    let tileCenter = { lat: 39.9042, lon: 116.4074, zoom: 11 };
+    let tileInitedFromHome = false;
+    const tileCache = new Map();
+    let isDragging = false;
+    let dragStart = null;
+    let selectedPassTrack = null;
+    let activeDopplerLook = null;
+
+    // Tabs switching
+    document.getElementById("mainTabs").addEventListener("click", (ev) => {
+      const t = ev.target.closest(".tab");
+      if (!t) return;
+      document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+      document.querySelectorAll(".tab-pane").forEach(x => x.classList.remove("active"));
+      t.classList.add("active");
+      const tabName = t.dataset.tab;
+      document.getElementById("pane-" + tabName).classList.add("active");
+      if (tabName === "horizon" && aprsData) renderAprsMap();
+      if (tabName === "rflog") { loadRfLog(); loadRecordings(); }
+      if (tabName === "sat") { loadSatStatus(); drawSkyplot(); }
+      if (tabName === "decoder") { loadDecoderStatus(); loadSstvGallery(); }
+    });
+
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.style.borderColor = isErr ? "#ef4444" : "#38bdf8";
+      el.textContent = String(msg);
+      el.style.display = "block";
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => { el.style.display = "none"; }, 4500);
+    }
+
+    async function api(url, opts = {}) {
+      const r = await fetch(url, opts);
+      const j = await r.json();
+      if (!r.ok || !j.ok) throw new Error(j.error || "请求失败");
+      return j;
+    }
+
+    function updateVfoUI(t, m, b, ble, syncInputs = false) {
+      if (t) {
+        document.getElementById("vfoFreq").textContent = Number(t.freq_mhz).toFixed(5);
+        document.getElementById("vfoMode").textContent = t.mode;
+        document.getElementById("vfoName").textContent = t.name || "-";
+        document.getElementById("vfoSq").textContent = "静噪 " + t.sq;
+        const fEl = document.getElementById("inFreq");
+        const mEl = document.getElementById("inMode");
+        const sEl = document.getElementById("inSq");
+        const activeEl = document.activeElement;
+        if (syncInputs || (activeEl !== fEl && activeEl !== mEl && activeEl !== sEl)) {
+          fEl.value = t.freq_mhz;
+          mEl.value = t.mode;
+          sEl.value = t.sq;
+          document.getElementById("sqVal").textContent = t.sq;
+        }
+      }
+      if (m) {
+        const dbm = m.vfo_a_dbm ?? -130;
+        document.getElementById("dbmText").textContent = `${dbm} dBm (Noise ${m.noise})`;
+        const pct = Math.max(4, Math.min(100, ((dbm + 135) / 85) * 100));
+        document.getElementById("dbmBar").style.width = pct + "%";
+      }
+      if (b && b.adc) {
+        document.getElementById("batText").textContent = `电池 ADC: ${b.adc} (${b.est_voltage}V)`;
+      }
+      if (ble) {
+        lastBleConnected = !!ble.connected;
+        const bb = document.getElementById("bleBadge");
+        if (ble.connected) {
+          bb.className = "badge ok";
+          bb.innerHTML = `<span class="dot"></span>${ble.squelch_open ? "正在接收语音!" : "蓝牙已连: " + escapeHtml(ble.device_name || "K10")}`;
+        } else if (ble.connecting) {
+          bb.className = "badge warn";
+          bb.innerHTML = '<span class="dot"></span>正在搜索连接蓝牙...';
+        } else {
+          bb.className = "badge off";
+          bb.innerHTML = '<span class="dot"></span>未连接蓝牙';
+        }
+        const aState = ble.audio_on ? "开" : "关";
+        const cState = ble.capturing ? "传输中" : "静默待机";
+        document.getElementById("bleStat").textContent =
+          `电台音频: ${aState} (${cState}) | 帧: ${ble.frames_rx} | 丢帧: ${ble.frames_dropped}` +
+          (ble.last_error ? ` | ${ble.last_error}` : "");
+        if (!pcmLocalActive && typeof ble.audio_level === "number") {
+          setAudioMeter(ble.audio_level);
+        }
+      }
+    }
+
+    async function loadStatus(refresh = false) {
+      try {
+        const s = await api("/api/status" + (refresh ? "?refresh=1" : ""));
+        const ub = document.getElementById("usbBadge");
+        if (s.online) {
+          ub.className = "badge ok";
+          ub.innerHTML = `<span class="dot"></span>USB已连 (${escapeHtml(s.port)})`;
+        } else {
+          ub.className = "badge off";
+          ub.innerHTML = '<span class="dot"></span>未检测到USB';
+        }
+        document.getElementById("fwText").textContent = `固件: ${s.firmware || "--"}`;
+        const apps = s.apps || [];
+        document.getElementById("appsText").textContent = `已装 (${apps.length}): ${apps.map(a => a.name).join(" · ") || "无"}`;
+        renderInstalledApps(apps);
+        updateVfoUI(s.tuned, s.meter, s.battery, s.ble, true);
+        if (s.radar_running) startRadarPolling();
+        if (s.watcher_running) startWatcherPolling();
+        if (s.doppler_running) startSatPolling();
+        if (s.decoder_running) startDecoderPolling();
+      } catch (e) {
+        showToast(e.message, true);
+      }
+    }
+
+    function renderInstalledApps(apps) {
+      const box = document.getElementById("installedAppsGrid");
+      const hints = {
+        BroadcastFM: "FM 调频广播收音 (#+0)",
+        "SW Radio": "Si4732 短波/中波/SSB 收音",
+        "APRS Log": "弹窗显示实时 APRS 收发记录 (#+2)",
+        Spectrum3D: "3D 实时频谱瀑布图",
+        FoxHunt: "猎狐大字信号测向趋势",
+        "Sig Finder": "信号强度音调寻向辅助",
+        "ACARS RX": "131.45/131.55 AM 民航报文",
+        "AIS RX": "161.975/162.025 海事船舶报文",
+        "AF Spectro": "音频频谱声谱仪",
+        GeoNav: "方位距离计算器",
+        "QR Map": "手机扫码看台站位置二维码",
+        POCSAGRX: "无线寻呼文字解码器",
+        "CW Decode": "摩尔斯电码自动译码",
+        SSTV: "慢扫描电视小屏直接收图",
+        Sat: "机身离线过境卫星预测",
+        "Sat Set": "卫星参数设置",
+        "Sonde RS41": "气象探空气球解码",
+        AFScope: "接收音频示波器",
+        ChannelBook: "存储信道快查目录",
+        "System Info": "硬件与固件运行时信息",
+        Tetris: "俄罗斯方块解压小游戏",
+        Snake: "贪吃蛇小游戏",
+      };
+      box.innerHTML = apps.map(a => `
+        <div class="stat-box">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${escapeHtml(a.name)}</strong>
+            <span class="badge ok">槽位 ${a.slot} · v${escapeHtml(a.version)}</span>
+          </div>
+          <div class="muted" style="margin-top:4px;">${escapeHtml(hints[a.name] || "F4HWN 官方原生扩展 App")}</div>
+        </div>
+      `).join("") || '<span class="muted">未读取到已装 App</span>';
+    }
+
+    // ---- Web Audio PCM Player + Live Audio Spectrogram ----
+    let audioCtx = null;
+    let gainNode = null;
+    let analyserNode = null;
+    let pcmAbort = null;
+    let nextPlayTime = 0;
+    let pcmLocalActive = false;
+    let pcmLastMeterTs = 0;
+    let bleUserStopped = false;
+    let lastBleConnected = false;
+    let reconnectAttempt = 0;
+    let reconnectTimer = null;
+    let afAnimRunning = false;
+    const afWfRows = [];
+
+    function setAudioMeter(pct) {
+      const v = Math.max(0, Math.min(100, Math.round(pct)));
+      document.getElementById("audioMeterBar").style.width = v + "%";
+      document.getElementById("audioMeterVal").textContent = v + "%";
+    }
+
+    function setPlayerBadge(mode, text) {
+      const el = document.getElementById("pcmPlayerBadge");
+      el.className = "badge " + mode;
+      el.textContent = text;
+    }
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        gainNode = audioCtx.createGain();
+        gainNode.gain.value = Number(document.getElementById("bleVol").value || 120) / 100.0;
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 512;
+        analyserNode.smoothingTimeConstant = 0.65;
+        gainNode.connect(analyserNode);
+        analyserNode.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function startAfVisualizer() {
+      if (afAnimRunning) return;
+      afAnimRunning = true;
+      const specCv = document.getElementById("afSpecCanvas");
+      const wfCv = document.getElementById("afWfCanvas");
+      const sCtx = specCv.getContext("2d");
+      const wCtx = wfCv.getContext("2d");
+
+      function frame() {
+        if (!pcmAbort) {
+          afAnimRunning = false;
+          return;
+        }
+        if (analyserNode && audioCtx && audioCtx.state === "running") {
+          const bins = analyserNode.frequencyBinCount;
+          const freqData = new Uint8Array(bins);
+          analyserNode.getByteFrequencyData(freqData);
+          const nyq = audioCtx.sampleRate / 2;
+          const maxBin = Math.max(16, Math.min(bins, Math.floor((4000 / nyq) * bins)));
+
+          const SW = specCv.width, SH = specCv.height;
+          sCtx.clearRect(0, 0, SW, SH);
+          const bw = SW / maxBin;
+          for (let i = 0; i < maxBin; i++) {
+            const v = freqData[i] / 255.0;
+            const h = v * (SH - 14);
+            sCtx.fillStyle = v > 0.65 ? "#f59e0b" : "#38bdf8";
+            sCtx.fillRect(i * bw, SH - 12 - h, Math.max(1, bw - 0.5), h);
+          }
+          sCtx.fillStyle = "#64748b";
+          sCtx.font = "9px monospace";
+          [500, 1200, 2200, 3000].forEach(hz => {
+            const x = (hz / 4000) * SW;
+            sCtx.fillText(hz + "Hz", Math.min(SW - 35, x), SH - 2);
+          });
+
+          const row = new Uint8Array(maxBin);
+          for (let i = 0; i < maxBin; i++) row[i] = freqData[i];
+          afWfRows.unshift(row);
+          if (afWfRows.length > 42) afWfRows.pop();
+
+          const WW = wfCv.width, WH = wfCv.height;
+          const cw = WW / maxBin, rh = WH / 42;
+          wCtx.clearRect(0, 0, WW, WH);
+          for (let r = 0; r < afWfRows.length; r++) {
+            const line = afWfRows[r];
+            for (let c = 0; c < maxBin; c++) {
+              const val = line[c];
+              wCtx.fillStyle = val < 25 ? "#070d16" : val < 80 ? "#0e4d78" : val < 140 ? "#06b6d4" : val < 200 ? "#f59e0b" : "#ef4444";
+              wCtx.fillRect(c * cw, r * rh, Math.ceil(cw), Math.ceil(rh));
+            }
+          }
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    async function startPcmPlayer() {
+      if (pcmAbort) return;
+      ensureAudioContext();
+      const ctrl = new AbortController();
+      pcmAbort = ctrl;
+      nextPlayTime = 0;
+      let interrupted = false;
+      setPlayerBadge("ok", "网页播放已就绪");
+      startAfVisualizer();
+
+      try {
+        const resp = await fetch("/api/audio/pcm?t=" + Date.now(), {
+          signal: ctrl.signal,
+          cache: "no-store",
+        });
+        if (!resp.ok || !resp.body) throw new Error("PCM 音频流连接失败");
+
+        const reader = resp.body.getReader();
+        let leftover = null;
+        reconnectAttempt = 0;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done || !value) break;
+
+          let bytes = value;
+          if (leftover !== null) {
+            const merged = new Uint8Array(bytes.length + 1);
+            merged[0] = leftover;
+            merged.set(bytes, 1);
+            bytes = merged;
+            leftover = null;
+          }
+          if (bytes.length % 2 !== 0) {
+            leftover = bytes[bytes.length - 1];
+            bytes = bytes.subarray(0, bytes.length - 1);
+          }
+          if (bytes.length < 2) continue;
+
+          const sampleCount = bytes.length / 2;
+          const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+          let sumSq = 0;
+          let hasSignal = false;
+          const f32 = new Float32Array(sampleCount);
+          for (let i = 0; i < sampleCount; i++) {
+            const s = view.getInt16(i * 2, true);
+            if (s !== 0) hasSignal = true;
+            const flt = s / 32768.0;
+            f32[i] = flt;
+            sumSq += flt * flt;
+          }
+
+          if (hasSignal) {
+            const rms = Math.sqrt(sumSq / sampleCount);
+            pcmLocalActive = true;
+            pcmLastMeterTs = performance.now();
+            setAudioMeter(Math.min(100, Math.max(3, rms * 360)));
+
+            if (audioCtx && audioCtx.state === "running") {
+              const buf = audioCtx.createBuffer(1, sampleCount, 8000);
+              buf.getChannelData(0).set(f32);
+              const src = audioCtx.createBufferSource();
+              src.buffer = buf;
+              src.connect(gainNode);
+              src.onended = () => { try { src.disconnect(); } catch {} };
+
+              const now = audioCtx.currentTime;
+              if (nextPlayTime < now || nextPlayTime > now + 0.45) {
+                nextPlayTime = now + 0.06;
+              }
+              src.start(nextPlayTime);
+              nextPlayTime += buf.duration;
+            }
+          } else if (pcmLocalActive && performance.now() - pcmLastMeterTs > 350) {
+            pcmLocalActive = false;
+            setAudioMeter(0);
+          }
+        }
+      } catch (e) {
+        if (!e || e.name !== "AbortError") {
+          interrupted = true;
+        }
+      } finally {
+        if (pcmAbort === ctrl) {
+          pcmAbort = null;
+          pcmLocalActive = false;
+          setAudioMeter(0);
+          if (interrupted && !bleUserStopped) {
+            setPlayerBadge("warn", "音频流中断，准备重连...");
+            if (lastBleConnected && reconnectAttempt < 5) {
+              const waitMs = Math.min(8000, 1000 * Math.pow(2, reconnectAttempt++));
+              clearTimeout(reconnectTimer);
+              reconnectTimer = setTimeout(() => {
+                if (!bleUserStopped && lastBleConnected && !pcmAbort) startPcmPlayer();
+              }, waitMs);
+            }
+          } else {
+            setPlayerBadge("off", "网页播放未启动");
+          }
+        }
+      }
+    }
+
+    function stopPcmPlayer() {
+      clearTimeout(reconnectTimer);
+      if (pcmAbort) {
+        pcmAbort.abort();
+        pcmAbort = null;
+      }
+      pcmLocalActive = false;
+      setAudioMeter(0);
+      setPlayerBadge("off", "网页播放未启动");
+    }
+
+    document.getElementById("bleVol").addEventListener("input", (ev) => {
+      const val = ev.target.value;
+      document.getElementById("bleVolVal").textContent = val + "%";
+      if (gainNode) gainNode.gain.value = Number(val) / 100.0;
+    });
+
+    document.getElementById("bleConnBtn").addEventListener("click", async () => {
+      bleUserStopped = false;
+      ensureAudioContext();
+      startPcmPlayer();
+      try {
+        const res = await api("/api/ble/connect", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        updateVfoUI(null, null, null, res.ble);
+        showToast("正在连接 K10 Pro 蓝牙并启动网页音频输出...");
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    document.getElementById("btnTestSq").addEventListener("click", async () => {
+      bleUserStopped = false;
+      ensureAudioContext();
+      if (!pcmAbort) startPcmPlayer();
+      const btn = document.getElementById("btnTestSq");
+      btn.disabled = true;
+      try {
+        const res = await api("/api/audio/test_squelch", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seconds: 2.5 }),
+        });
+        showToast(`已临时打开静噪 2.5 秒试听（结束后自动恢复静噪 ${res.restore_sq}）`);
+      } catch (e) {
+        showToast(e.message, true);
+      } finally {
+        setTimeout(() => { btn.disabled = false; }, 2600);
+      }
+    });
+
+    document.getElementById("btnBleDisc").addEventListener("click", async () => {
+      bleUserStopped = true;
+      stopPcmPlayer();
+      try {
+        await api("/api/ble/disconnect", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        loadStatus(false);
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    // ---- Radar & Waterfall ----
+    async function loadRadarProfiles() {
+      const res = await api("/api/radar/profiles");
+      document.getElementById("radarProfile").innerHTML = res.profiles.map(p =>
+        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)}</option>`
+      ).join("");
+    }
+
+    function dbmToColor(dbm, nf) {
+      const rel = dbm - nf;
+      if (rel <= 0) return "#0b192c";
+      if (rel < 5) return "#0e4d78";
+      if (rel < 10) return "#06b6d4";
+      if (rel < 16) return "#22c55e";
+      if (rel < 24) return "#f59e0b";
+      return "#ef4444";
+    }
+
+    function renderRadar(st) {
+      lastRadarState = st;
+      const rb = document.getElementById("radarBadge");
+      document.getElementById("btnRadarStart").disabled = st.running;
+      document.getElementById("btnRadarStop").disabled = !st.running;
+      if (st.running) {
+        if (st.holding) {
+          rb.className = "badge ok";
+          rb.innerHTML = `<span class="dot"></span>🎯 已锁定监听: ${escapeHtml(st.holding.name)} (${st.holding.dbm} dBm)`;
+        } else {
+          rb.className = "badge warn";
+          rb.innerHTML = '<span class="dot"></span>巡航扫描中...';
+        }
+      } else {
+        rb.className = "badge off";
+        rb.innerHTML = '<span class="dot"></span>待机中';
+      }
+      document.getElementById("radarStats").textContent =
+        `轮次: ${st.sweep_count} · 底噪: ${st.noise_floor} dBm · 触发线: ${st.noise_floor + st.threshold_db} dBm` +
+        (st.last_error ? ` · ${st.last_error}` : "");
+      if (st.tuned) updateVfoUI(st.tuned, null, null, null, false);
+      drawSpectrum(st);
+      drawWaterfall(st);
+      renderHits(st);
+    }
+
+    function drawSpectrum(st) {
+      const cv = document.getElementById("specCanvas"), ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      const pts = st.points || [];
+      if (!pts.length) return;
+      const minDbm = -135, maxDbm = -45;
+      const toY = d => H - 24 - Math.max(0, Math.min(1, (d - minDbm) / (maxDbm - minDbm))) * (H - 40);
+      const thY = toY(st.noise_floor + st.threshold_db);
+      ctx.strokeStyle = "rgba(245,158,11,0.7)";
+      ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(0, thY); ctx.lineTo(W, thY); ctx.stroke(); ctx.setLineDash([]);
+
+      const colW = W / pts.length, latest = st.latest_dbm || [], peak = st.peak_dbm || [], cutoff = st.noise_floor + st.threshold_db;
+      latest.forEach((dbm, i) => {
+        const y = toY(dbm), isHit = dbm >= cutoff, isHold = st.holding && st.holding.index === i;
+        ctx.fillStyle = isHold ? "#22c55e" : (isHit ? "#f59e0b" : "rgba(56,189,248,0.45)");
+        ctx.fillRect(i * colW + 2, y, Math.max(4, colW - 4), H - 24 - y);
+        if (isHit || isHold) {
+          ctx.fillStyle = "#fde68a"; ctx.font = "11px sans-serif";
+          ctx.fillText(String(pts[i].name).slice(0, 6), i * colW + 2, Math.max(12, y - 4));
+        }
+      });
+      if (peak.length === pts.length) {
+        ctx.strokeStyle = "rgba(239,68,68,0.85)"; ctx.lineWidth = 1.6; ctx.beginPath();
+        peak.forEach((d, i) => { const x = i * colW + colW / 2, y = toY(d); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        ctx.stroke(); ctx.lineWidth = 1;
+      }
+      ctx.fillStyle = "#94a3b8"; ctx.font = "10px monospace";
+      const step = Math.max(1, Math.ceil(pts.length / 12));
+      pts.forEach((p, i) => { if (i % step === 0) ctx.fillText(String(p.name).slice(0, 7), i * colW + 2, H - 6); });
+    }
+
+    function drawWaterfall(st) {
+      const cv = document.getElementById("wfCanvas"), ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      const rows = st.waterfall || [], pts = st.points || [];
+      if (!rows.length || !pts.length) return;
+      const colW = W / pts.length, rowH = H / 60;
+      [...rows].reverse().forEach((row, rIdx) => {
+        row.forEach((dbm, cIdx) => {
+          ctx.fillStyle = dbmToColor(dbm, st.noise_floor);
+          ctx.fillRect(cIdx * colW, rIdx * rowH, Math.ceil(colW), Math.ceil(rowH));
+        });
+      });
+    }
+
+    function renderHits(st) {
+      const hits = st.hits || [];
+      document.getElementById("hitCount").textContent = `${hits.length} 个活跃信号`;
+      const box = document.getElementById("hitsList");
+      if (!hits.length) {
+        box.innerHTML = '<div class="muted" style="padding:12px;background:#10161d;border-radius:8px;border:1px solid var(--border);">暂未捕获超过门限的强信号</div>';
+        return;
+      }
+      box.innerHTML = hits.map(h => {
+        const isHold = st.holding && Math.abs(st.holding.freq_mhz - h.freq_mhz) < 0.0001;
+        return `
+          <div class="hit-card ${isHold ? "holding" : ""}" data-tune-freq="${Number(h.freq_mhz)}" data-tune-mode="${escapeHtml(h.mode)}" data-tune-name="${escapeHtml(h.name)}">
+            <div class="row" style="justify-content:space-between;">
+              <strong>${escapeHtml(h.name)} ${isHold ? "🔊" : ""}</strong>
+              <span style="font-family:monospace;color:${isHold ? "#86efac" : "#fcd34d"};">${h.last_dbm} dBm (峰 ${h.peak_dbm})</span>
+            </div>
+            <div class="row muted" style="justify-content:space-between;margin-top:3px;">
+              <span><code>${Number(h.freq_mhz).toFixed(4)} MHz</code> · ${escapeHtml(h.mode)}</span>
+              <span>命中 ${h.hit_count} 次 · ${escapeHtml(h.last_seen)}</span>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    document.getElementById("hitsList").addEventListener("click", (ev) => {
+      const card = ev.target.closest(".hit-card[data-tune-freq]");
+      if (!card) return;
+      tuneTo(parseFloat(card.dataset.tuneFreq), card.dataset.tuneMode, parseInt(document.getElementById("inSq").value, 10), card.dataset.tuneName);
+    });
+
+    function handleCanvasClick(ev) {
+      if (!lastRadarState || !lastRadarState.points || !lastRadarState.points.length) return;
+      const rect = ev.target.getBoundingClientRect();
+      const idx = Math.min(lastRadarState.points.length - 1, Math.max(0, Math.floor(((ev.clientX - rect.left) / rect.width) * lastRadarState.points.length)));
+      const pt = lastRadarState.points[idx];
+      tuneTo(pt.freq_mhz, pt.mode, parseInt(document.getElementById("inSq").value, 10), pt.name);
+    }
+    document.getElementById("specCanvas").addEventListener("click", handleCanvasClick);
+    document.getElementById("wfCanvas").addEventListener("click", handleCanvasClick);
+
+    document.getElementById("radarThresh").addEventListener("input", (ev) => {
+      document.getElementById("thVal").textContent = "+" + ev.target.value + "dB";
+    });
+    document.getElementById("inSq").addEventListener("input", (ev) => {
+      document.getElementById("sqVal").textContent = ev.target.value;
+    });
+
+    function startRadarPolling() {
+      clearInterval(radarTimer);
+      radarTimer = setInterval(async () => {
+        if (inFlight.radar) return;
+        inFlight.radar = true;
+        try {
+          const st = await api("/api/radar/state");
+          renderRadar(st);
+          if (!st.running) { clearInterval(radarTimer); radarTimer = null; }
+        } catch {} finally { inFlight.radar = false; }
+      }, 650);
+    }
+
+    document.getElementById("btnRadarStart").addEventListener("click", async () => {
+      try {
+        const st = await api("/api/radar/start", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profile_id: document.getElementById("radarProfile").value,
+            threshold_db: parseInt(document.getElementById("radarThresh").value, 10),
+            auto_hold: document.getElementById("radarAutoHold").checked,
+          }),
+        });
+        renderRadar(st);
+        startRadarPolling();
+        refreshBgBadges();
+        showToast("信号侦测雷达已启动！");
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    document.getElementById("btnRadarStop").addEventListener("click", async () => {
+      try {
+        clearInterval(radarTimer); radarTimer = null;
+        const st = await api("/api/radar/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        renderRadar(st);
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    document.getElementById("btnRadarClear").addEventListener("click", async () => {
+      try {
+        const st = await api("/api/radar/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        renderRadar(st);
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    // ---- Tune & Presets ----
+    async function tuneTo(freq, mode, sq, name) {
+      try {
+        clearInterval(radarTimer); radarTimer = null;
+        clearInterval(watcherTimer); watcherTimer = null;
+        clearInterval(satTimer); satTimer = null;
+        const res = await api("/api/tune", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ freq_mhz: freq, mode, sq, name }),
+        });
+        updateVfoUI(res.tuned, res.meter, null, null, true);
+        refreshBgBadges();
+        showToast(`已秒切到 ${name || freq} (${freq} MHz ${mode})`);
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    document.getElementById("btnManualTune").addEventListener("click", () => {
+      tuneTo(
+        parseFloat(document.getElementById("inFreq").value),
+        document.getElementById("inMode").value,
+        parseInt(document.getElementById("inSq").value, 10),
+        ""
+      );
+    });
+
+    async function loadPresets() {
+      const res = await api("/api/presets");
+      document.getElementById("presetWall").innerHTML = res.presets.map(p => `
+        <div class="card preset-group">
+          <h3><span>${escapeHtml(p.title)}</span><span class="badge ok">${escapeHtml(p.badge)}</span></h3>
+          <p>${escapeHtml(p.description)}</p>
+          <div class="ch-buttons">
+            ${p.channels.map(c => `
+              <button class="ch-btn" data-tune-freq="${Number(c.freq_mhz)}" data-tune-mode="${escapeHtml(c.mode)}" data-tune-name="${escapeHtml(c.name)}">
+                <span class="name">${escapeHtml(c.name)}</span>
+                <span class="sub">${Number(c.freq_mhz).toFixed(4)} · ${escapeHtml(c.mode)}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("presetWall").addEventListener("click", (ev) => {
+      const btn = ev.target.closest("button.ch-btn[data-tune-freq]");
+      if (!btn) return;
+      tuneTo(parseFloat(btn.dataset.tuneFreq), btn.dataset.tuneMode, parseInt(document.getElementById("inSq").value, 10), btn.dataset.tuneName);
+    });
+
+    document.getElementById("chkMeter").addEventListener("change", (ev) => {
+      clearInterval(meterTimer); meterTimer = null;
+      if (ev.target.checked) {
+        meterTimer = setInterval(async () => {
+          if (inFlight.meter) return;
+          inFlight.meter = true;
+          try { const m = await api("/api/meter"); updateVfoUI(null, m.meter, m.battery, m.ble, false); } catch {}
+          finally { inFlight.meter = false; }
+        }, 1000);
+      }
+    });
+
+    document.getElementById("btnRefreshStatus").addEventListener("click", () => loadStatus(true));
+
+    function refreshBgBadges() {
+      api("/api/radar/state").then(renderRadar).catch(() => {});
+      api("/api/watcher/state").then(renderWatcher).catch(() => {});
+      api("/api/sat/status").then(renderSatStatus).catch(() => {});
+    }
+
+    // ---- Satellite Tracker & Skyplot ----
+    function drawSkyplot() {
+      const cv = document.getElementById("skyCanvas"), ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, R = W * 0.40;
+      ctx.clearRect(0, 0, W, H);
+      [1.0, 0.667, 0.333].forEach((f, idx) => {
+        ctx.strokeStyle = "rgba(56,189,248,0.22)";
+        ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.font = "10px monospace";
+        ctx.fillText(["0°", "30°", "60°"][idx], cx + 3, cy - R * f + 10);
+      });
+      [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([lbl, deg]) => {
+        const rad = (deg - 90) * Math.PI / 180;
+        ctx.strokeStyle = "rgba(148,163,184,0.16)";
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(rad) * R, cy + Math.sin(rad) * R); ctx.stroke();
+        ctx.fillStyle = "#94a3b8"; ctx.font = "12px sans-serif";
+        ctx.fillText(lbl, cx + Math.cos(rad) * (R + 16) - 4, cy + Math.sin(rad) * (R + 16) + 4);
+      });
+
+      const toXY = (az, el) => {
+        const r = Math.max(0, Math.min(1, (90 - el) / 90)) * R;
+        const rad = (az - 90) * Math.PI / 180;
+        return [cx + Math.cos(rad) * r, cy + Math.sin(rad) * r];
+      };
+
+      if (selectedPassTrack && selectedPassTrack.track && selectedPassTrack.track.length > 1) {
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        selectedPassTrack.track.forEach((p, i) => {
+          const [x, y] = toXY(p.az, p.el);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke(); ctx.lineWidth = 1;
+        const [sx, sy] = toXY(selectedPassTrack.track[0].az, selectedPassTrack.track[0].el);
+        ctx.fillStyle = "#22c55e"; ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      if (activeDopplerLook && activeDopplerLook.el >= 0) {
+        const [lx, ly] = toXY(activeDopplerLook.az, activeDopplerLook.el);
+        ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(lx, ly, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fca5a5"; ctx.font = "11px monospace";
+        ctx.fillText(`El ${activeDopplerLook.el}°`, lx + 8, ly - 4);
+      }
+    }
+
+    function renderSatStatus(res) {
+      if (res.tuned) updateVfoUI(res.tuned, null, null, null, false);
+      if (res.tle_count !== undefined) {
+        document.getElementById("tleMeta").textContent = `TLE: ${res.tle_count} 颗 (${res.tle_updated || "--"})` + (res.tle_error ? ` · ${res.tle_error}` : "");
+      }
+      const dop = res.doppler;
+      if (dop) {
+        const db = document.getElementById("dopplerBadge");
+        document.getElementById("btnStopDoppler").disabled = !dop.running;
+        if (dop.running && dop.sat) {
+          activeDopplerLook = dop.look;
+          db.className = "badge ok";
+          db.innerHTML = `<span class="dot"></span>追星中: ${escapeHtml(dop.sat.name)} (${dop.look ? dop.look.corrected_mhz + " MHz" : "计算中"})${dop.last_error ? " · " + escapeHtml(dop.last_error) : ""}`;
+        } else {
+          activeDopplerLook = null;
+          db.className = "badge off";
+          db.innerHTML = `<span class="dot"></span>未追踪${dop.last_error ? " (" + escapeHtml(dop.last_error) + ")" : ""}`;
+        }
+      }
+      if (res.satellites) {
+        document.getElementById("satLiveGrid").innerHTML = res.satellites.map(s => {
+          const l = s.look;
+          const vis = l && l.visible;
+          return `
+            <div class="stat-box" style="${vis ? "border-color:var(--green);background:rgba(34,197,94,0.08);" : ""}">
+              <div class="row" style="justify-content:space-between;">
+                <strong>${escapeHtml(s.name)}</strong>
+                <span class="badge ${vis ? "ok" : "off"}">${l ? `仰角 ${l.el}°` : "无TLE"}</span>
+              </div>
+              <div class="muted" style="margin:4px 0;">${Number(s.freq_mhz).toFixed(4)} ${escapeHtml(s.mode)} · ${escapeHtml(s.kind)}</div>
+              <div class="muted" style="font-family:monospace;">
+                ${l ? `方位 ${l.az}° · 距 ${l.range_km}km · 多普勒 ${l.doppler_hz >= 0 ? "+" : ""}${l.doppler_hz}Hz` : "--"}
+              </div>
+              <div class="row" style="margin-top:8px;">
+                <button data-tune-freq="${Number(l ? l.corrected_mhz : s.freq_mhz)}" data-tune-mode="${escapeHtml(s.mode)}" data-tune-name="${escapeHtml(s.name)}">切频听</button>
+                <button class="primary" data-doppler-id="${escapeHtml(s.id)}">🛰️ 自动追星</button>
+              </div>
+            </div>`;
+        }).join("");
+      }
+      drawSkyplot();
+    }
+
+    async function loadSatStatus() {
+      try {
+        const res = await api("/api/sat/status");
+        renderSatStatus(res);
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    let cachedPasses = [];
+    async function loadSatPasses() {
+      try {
+        const res = await api("/api/sat/passes?hours=24&min_el=10");
+        cachedPasses = res.passes || [];
+        renderSatStatus({ doppler: res.doppler });
+        const tb = document.getElementById("satPassesTbody");
+        tb.innerHTML = cachedPasses.map((p, idx) => `
+          <tr data-pass-idx="${idx}" style="cursor:pointer;">
+            <td>${escapeHtml(p.aos_str)}</td>
+            <td>${escapeHtml(p.max_str)} → ${escapeHtml(p.los_str)}</td>
+            <td>${p.duration_min}m</td>
+            <td><span class="badge ${p.max_el >= 35 ? "ok" : "warn"}">${p.max_el}°</span></td>
+            <td><strong>${escapeHtml(p.name)}</strong><br/><span class="muted">${Number(p.freq_mhz).toFixed(4)} MHz · ${escapeHtml(p.kind)}</span></td>
+            <td><button class="primary" data-doppler-id="${escapeHtml(p.sat_id)}">🛰️ 追星</button></td>
+          </tr>
+        `).join("") || '<tr><td colspan="6" class="muted">未来 24 小时暂无仰角 ≥10° 的过境</td></tr>';
+        if (cachedPasses.length && !selectedPassTrack) {
+          selectedPassTrack = cachedPasses[0];
+          document.getElementById("skyLabel").textContent = `${cachedPasses[0].name} (${cachedPasses[0].aos_str}, 最高 ${cachedPasses[0].max_el}°)`;
+          drawSkyplot();
+        }
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    function startSatPolling() {
+      clearInterval(satTimer);
+      satTimer = setInterval(async () => {
+        if (inFlight.sat) return;
+        inFlight.sat = true;
+        try {
+          const res = await api("/api/sat/status");
+          renderSatStatus(res);
+          if (!res.doppler || !res.doppler.running) { clearInterval(satTimer); satTimer = null; }
+        } catch {} finally { inFlight.sat = false; }
+      }, 1500);
+    }
+
+    async function startDopplerById(satId) {
+      try {
+        const res = await api("/api/sat/doppler/start", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sat_id: satId, sq: parseInt(document.getElementById("inSq").value, 10) }),
+        });
+        renderSatStatus({ doppler: res });
+        startSatPolling();
+        refreshBgBadges();
+        showToast("已启动全自动多普勒追星！");
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    document.getElementById("pane-sat").addEventListener("click", (ev) => {
+      const dopBtn = ev.target.closest("button[data-doppler-id]");
+      if (dopBtn) { startDopplerById(dopBtn.dataset.dopplerId); return; }
+      const tuneBtn = ev.target.closest("button[data-tune-freq]");
+      if (tuneBtn) {
+        tuneTo(parseFloat(tuneBtn.dataset.tuneFreq), tuneBtn.dataset.tuneMode, parseInt(document.getElementById("inSq").value, 10), tuneBtn.dataset.tuneName);
+        return;
+      }
+      const tr = ev.target.closest("tr[data-pass-idx]");
+      if (tr) {
+        const p = cachedPasses[parseInt(tr.dataset.passIdx, 10)];
+        if (p) {
+          selectedPassTrack = p;
+          document.getElementById("skyLabel").textContent = `${p.name} (${p.aos_str}, 最高 ${p.max_el}°)`;
+          drawSkyplot();
+        }
+      }
+    });
+
+    document.getElementById("btnRefreshTle").addEventListener("click", async () => {
+      try {
+        const r = await api("/api/sat/tle/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        if (r.error) showToast(`TLE 刷新提示: ${r.error}（缓存 ${r.tle_count} 颗）`, true);
+        else showToast(`已刷新 CelesTrak 轨道库：共 ${r.tle_count} 颗卫星`);
+        loadSatStatus(); loadSatPasses();
+      } catch (e) { showToast(e.message, true); }
+    });
+    document.getElementById("btnRefreshSat").addEventListener("click", () => { loadSatStatus(); loadSatPasses(); });
+    document.getElementById("btnStopDoppler").addEventListener("click", async () => {
+      try {
+        clearInterval(satTimer); satTimer = null;
+        const r = await api("/api/sat/doppler/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        renderSatStatus({ doppler: r });
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    // ---- Digital Decoder & SSTV Gallery ----
+    function renderDecoder(st) {
+      const db = document.getElementById("decBadge");
+      document.getElementById("btnDecStart").disabled = st.running;
+      document.getElementById("btnDecStop").disabled = !st.running;
+      if (st.running) {
+        db.className = "badge ok";
+        db.innerHTML = `<span class="dot"></span>解码运行中${st.last_error ? " (" + escapeHtml(st.last_error) + ")" : ""}`;
+      } else {
+        db.className = "badge off";
+        db.innerHTML = `<span class="dot"></span>未运行${st.last_error ? " (" + escapeHtml(st.last_error) + ")" : ""}`;
+      }
+      const c = st.counts || {};
+      document.getElementById("decCntAprs").textContent = c.APRS || 0;
+      document.getElementById("decCntDtmf").textContent = c.DTMF || 0;
+      document.getElementById("decCntPocsag").textContent = c.POCSAG || 0;
+      document.getElementById("decTbody").innerHTML = (st.events || []).map(x => `
+        <tr>
+          <td>${escapeHtml(x.ts)}</td>
+          <td><span class="badge ok">${escapeHtml(x.proto)}</span></td>
+          <td><code>${escapeHtml(x.source)}</code></td>
+          <td>${escapeHtml(x.summary)}</td>
+          <td style="max-width:340px;word-break:break-all;"><code>${escapeHtml(x.raw)}</code></td>
+        </tr>
+      `).join("") || '<tr><td colspan="5" class="muted">暂无实时解码事件</td></tr>';
+    }
+
+    async function loadDecoderStatus() {
+      try { renderDecoder(await api("/api/decoder/status")); } catch {}
+    }
+
+    function startDecoderPolling() {
+      clearInterval(decTimer);
+      decTimer = setInterval(async () => {
+        if (inFlight.dec) return;
+        inFlight.dec = true;
+        try {
+          const st = await api("/api/decoder/status");
+          renderDecoder(st);
+          if (!st.running) { clearInterval(decTimer); decTimer = null; }
+        } catch {} finally { inFlight.dec = false; }
+      }, 1500);
+    }
+
+    document.getElementById("btnDecStart").addEventListener("click", async () => {
+      try {
+        const st = await api("/api/decoder/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        renderDecoder(st);
+        startDecoderPolling();
+        showToast("已启动实时数字解码（连接蓝牙并收到声音后自动解析）");
+      } catch (e) { showToast(e.message, true); }
+    });
+    document.getElementById("btnDecStop").addEventListener("click", async () => {
+      try {
+        clearInterval(decTimer); decTimer = null;
+        renderDecoder(await api("/api/decoder/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }));
+      } catch (e) { showToast(e.message, true); }
+    });
+    document.getElementById("btnDecClear").addEventListener("click", async () => {
+      try {
+        renderDecoder(await api("/api/decoder/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }));
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    async function loadSstvGallery() {
+      try {
+        const res = await api("/api/sstv/gallery");
+        const box = document.getElementById("sstvGalleryGrid");
+        box.innerHTML = (res.items || []).map(it => `
+          <div class="sstv-card">
+            <img src="/api/sstv/image/${encodeURIComponent(it.image)}" alt="SSTV" />
+            <div class="row" style="justify-content:space-between;margin-top:8px;">
+              <strong>${escapeHtml(it.mode)} (${it.width}×${it.height})</strong>
+              <span class="muted">${escapeHtml(it.ts)}</span>
+            </div>
+            <div class="muted" style="margin-top:2px;">来源: <code>${escapeHtml(it.source)}</code> · ${escapeHtml(it.note)}</div>
+          </div>
+        `).join("") || '<div class="muted">暂无已解码 SSTV 图片</div>';
+      } catch {}
+    }
+
+    document.getElementById("btnSstvSelftest").addEventListener("click", async () => {
+      const btn = document.getElementById("btnSstvSelftest");
+      btn.disabled = true;
+      try {
+        const res = await api("/api/sstv/selftest", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        await loadSstvGallery();
+        showToast(`SSTV 自检成功！解码出 ${res.item.mode} ${res.item.width}×${res.item.height}`);
+      } catch (e) { showToast(e.message, true); }
+      finally { btn.disabled = false; }
+    });
+
+    document.getElementById("btnSstvUpload").addEventListener("click", async () => {
+      const inp = document.getElementById("sstvFileInput");
+      if (!inp.files || !inp.files[0]) { showToast("请先选择一个 WAV 文件", true); return; }
+      const file = inp.files[0];
+      const mode = document.getElementById("sstvModeSel").value;
+      const btn = document.getElementById("btnSstvUpload");
+      btn.disabled = true;
+      try {
+        const buf = await file.arrayBuffer();
+        const r = await fetch(`/api/sstv/upload?mode=${encodeURIComponent(mode)}`, {
+          method: "POST",
+          headers: { "Content-Type": "audio/wav" },
+          body: buf,
+        });
+        const j = await r.json();
+        if (!r.ok || !j.ok) throw new Error(j.error || "解码失败");
+        await loadSstvGallery();
+        showToast(`上传 WAV 解码成功：${j.item.mode} (${j.item.width}×${j.item.height})`);
+      } catch (e) { showToast(e.message, true); }
+      finally { btn.disabled = false; }
+    });
+
+    // ---- APRS Horizon Map + APRS-IS + SondeHub ----
+    function wgs84ToGcj02(lat, lon) {
+      const a = 6378245.0, ee = 0.00669342162296594323;
+      const transformLat = (x, y) => {
+        let r = -100 + 2*x + 3*y + 0.2*y*y + 0.1*x*y + 0.2*Math.sqrt(Math.abs(x));
+        r += (20*Math.sin(6*x*Math.PI) + 20*Math.sin(2*x*Math.PI))*2/3;
+        r += (20*Math.sin(y*Math.PI) + 40*Math.sin(y/3*Math.PI))*2/3;
+        r += (160*Math.sin(y/12*Math.PI) + 320*Math.sin(y*Math.PI/30))*2/3;
+        return r;
+      };
+      const transformLon = (x, y) => {
+        let r = 300 + x + 2*y + 0.1*x*x + 0.1*x*y + 0.1*Math.sqrt(Math.abs(x));
+        r += (20*Math.sin(6*x*Math.PI) + 20*Math.sin(2*x*Math.PI))*2/3;
+        r += (20*Math.sin(x*Math.PI) + 40*Math.sin(x/3*Math.PI))*2/3;
+        r += (150*Math.sin(x/12*Math.PI) + 300*Math.sin(x/30*Math.PI))*2/3;
+        return r;
+      };
+      let dLat = transformLat(lon - 105.0, lat - 35.0);
+      let dLon = transformLon(lon - 105.0, lat - 35.0);
+      const radLat = lat / 180.0 * Math.PI;
+      let magic = Math.sin(radLat);
+      magic = 1 - ee * magic * magic;
+      const sqrtMagic = Math.sqrt(magic);
+      dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * Math.PI);
+      dLon = (dLon * 180.0) / (a / sqrtMagic * Math.cos(radLat) * Math.PI);
+      return [lat + dLat, lon + dLon];
+    }
+
+    function latLonToPixel(lat, lon, z) {
+      const clampedLat = Math.max(-85.0511, Math.min(85.0511, lat));
+      const scale = 256 * Math.pow(2, z);
+      const x = (lon + 180) / 360 * scale;
+      const s = Math.sin(clampedLat * Math.PI / 180);
+      const y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * scale;
+      return [x, y];
+    }
+
+    function switchMapView(mode) {
+      mapViewMode = mode;
+      document.getElementById("polarCanvas").style.display = mode === "polar" ? "block" : "none";
+      document.getElementById("tileCanvas").style.display = mode === "tile" ? "block" : "none";
+      document.getElementById("tileControls").style.display = mode === "tile" ? "flex" : "none";
+      document.getElementById("btnViewPolar").className = mode === "polar" ? "primary" : "";
+      document.getElementById("btnViewTile").className = mode === "tile" ? "primary" : "";
+      renderAprsMap();
+    }
+    document.getElementById("btnViewPolar").addEventListener("click", () => switchMapView("polar"));
+    document.getElementById("btnViewTile").addEventListener("click", () => switchMapView("tile"));
+    document.getElementById("btnZoomIn").addEventListener("click", () => { tileCenter.zoom = Math.min(16, tileCenter.zoom + 1); drawTileMap(); });
+    document.getElementById("btnZoomOut").addEventListener("click", () => { tileCenter.zoom = Math.max(7, tileCenter.zoom - 1); drawTileMap(); });
+    document.getElementById("btnResetTile").addEventListener("click", () => {
+      if (aprsData && aprsData.home) { tileCenter.lat = aprsData.home.lat; tileCenter.lon = aprsData.home.lon; }
+      tileCenter.zoom = 11;
+      drawTileMap();
+    });
+
+    document.getElementById("btnSaveHome").addEventListener("click", async () => {
+      const lat = parseFloat(document.getElementById("homeLat").value);
+      const lon = parseFloat(document.getElementById("homeLon").value);
+      const label = document.getElementById("homeLabel").value.trim() || "本地接收点";
+      try {
+        await api("/api/station", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lat, lon, label }),
+        });
+        tileCenter.lat = lat; tileCenter.lon = lon;
+        await loadAprsMap(false);
+        showToast("已更新接收点坐标并重算所有距离方位");
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    document.getElementById("btnTuneAprs").addEventListener("click", () => {
+      tuneTo(144.64, "FM", 1, "APRS-CN");
+    });
+
+    let aprsIsActive = false;
+    function renderAprsIsBadge(st) {
+      if (!st) return;
+      aprsIsActive = !!st.running;
+      const b = document.getElementById("aprsIsBadge");
+      const btn = document.getElementById("btnToggleAprsIs");
+      if (st.running) {
+        b.className = st.connected ? "badge ok" : "badge warn";
+        b.innerHTML = `<span class="dot"></span>${st.connected ? `APRS-IS 已连 (${st.station_count} 台)` : "APRS-IS 重连中..."}`;
+        btn.textContent = "🌐 关闭 APRS-IS 对照";
+      } else {
+        b.className = "badge off";
+        b.innerHTML = '<span class="dot"></span>APRS-IS 未开启';
+        btn.textContent = "🌐 开启 APRS-IS 对照";
+      }
+    }
+
+    document.getElementById("btnToggleAprsIs").addEventListener("click", async () => {
+      try {
+        const url = aprsIsActive ? "/api/aprs_is/stop" : "/api/aprs_is/start";
+        const st = await api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        renderAprsIsBadge(st);
+        setTimeout(() => loadAprsMap(false), 1800);
+        showToast(aprsIsActive ? "已开启只读 APRS-IS 视野盲区对照" : "已关闭 APRS-IS 对照");
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    async function loadAprsMap(refresh = false) {
+      const btn = document.getElementById("btnSyncAprs");
+      if (refresh) { btn.disabled = true; btn.textContent = "正在读取 240 槽 APRS 日志..."; }
+      try {
+        const res = refresh
+          ? await api("/api/aprs/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ aprs_is: true }) })
+          : await api("/api/aprs/map");
+        aprsData = res;
+        if (res.home) {
+          document.getElementById("homeLat").value = res.home.lat;
+          document.getElementById("homeLon").value = res.home.lon;
+          document.getElementById("homeLabel").value = res.home.label;
+          if (!tileInitedFromHome || refresh) {
+            tileCenter.lat = res.home.lat;
+            tileCenter.lon = res.home.lon;
+            tileInitedFromHome = true;
+          }
+        }
+        renderAprsIsBadge(res.aprs_is_status);
+        document.getElementById("aprsSyncText").textContent = "上次读取: " + (res.last_sync || "尚未读取");
+        const st = res.stats;
+        document.getElementById("stTotal").textContent = st.total_records;
+        document.getElementById("stStations").textContent = `${st.station_count} / ${st.aprs_is_count || 0}`;
+        document.getElementById("stFar").textContent = st.farthest ? `${st.farthest.distance_km} km (${st.farthest.src})` : "--";
+        document.getElementById("stBestDir").textContent = st.best_sector_km > 0 ? `${st.best_sector_name} (${st.best_sector_km} km)` : "--";
+
+        const tb = document.getElementById("aprsTbody");
+        tb.innerHTML = (res.records || []).map(r => `
+          <tr>
+            <td>${escapeHtml(r.time_str)}</td>
+            <td><strong>${escapeHtml(r.src)}</strong></td>
+            <td>${escapeHtml(r.emoji)} ${escapeHtml(r.kind)}</td>
+            <td>${r.distance_km !== null ? `${r.distance_km} km · ${escapeHtml(r.dir_cn)} (${r.bearing}°)` : "无坐标"}</td>
+            <td><code>${escapeHtml(r.path_str)}</code></td>
+            <td style="max-width:340px;word-break:break-all;"><code>${escapeHtml(r.info)}</code></td>
+          </tr>
+        `).join("") || '<tr><td colspan="6" class="muted">机内暂无 APRS 接收记录</td></tr>';
+
+        renderAprsMap();
+        if (refresh) {
+          refreshBgBadges();
+          showToast(`读取完成：共 ${st.total_records} 条日志，${st.station_count} 个带坐标台站`);
+        }
+      } catch (e) {
+        if (refresh) showToast(e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔄 从电台读取全部 240 条日志";
+      }
+    }
+    document.getElementById("btnSyncAprs").addEventListener("click", () => loadAprsMap(true));
+
+    function renderAprsMap() {
+      if (!aprsData || !aprsData.home) return;
+      if (mapViewMode === "polar") drawPolarHorizon();
+      else drawTileMap();
+    }
+
+    function drawPolarHorizon() {
+      if (!aprsData || !aprsData.home) return;
+      const cv = document.getElementById("polarCanvas"), ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.42;
+      const st = aprsData.stats || {};
+      const maxKm = Math.max(20, Math.ceil(((st.farthest ? st.farthest.distance_km : 30) * 1.15) / 10) * 10);
+
+      [0.25, 0.5, 0.75, 1.0].forEach(f => {
+        ctx.strokeStyle = "rgba(56,189,248,0.18)";
+        ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.font = "11px monospace";
+        ctx.fillText(`${Math.round(maxKm * f)} km`, cx + 4, cy - R * f + 12);
+      });
+      const dirs = ["北 0°", "东北 45°", "东 90°", "东南 135°", "南 180°", "西南 225°", "西 270°", "西北 315°"];
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * 45 - 90) * Math.PI / 180;
+        ctx.strokeStyle = "rgba(148,163,184,0.16)";
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R); ctx.stroke();
+        ctx.fillStyle = "#94a3b8"; ctx.font = "12px sans-serif";
+        ctx.fillText(dirs[i], cx + Math.cos(ang) * (R + 18) - 18, cy + Math.sin(ang) * (R + 18) + 4);
+      }
+
+      const sec = st.sector_max_km || [];
+      if (sec.some(v => v > 0)) {
+        ctx.fillStyle = "rgba(34,197,94,0.16)";
+        ctx.strokeStyle = "rgba(34,197,94,0.6)";
+        ctx.beginPath();
+        sec.forEach((km, i) => {
+          const ang = (i * 22.5 - 90) * Math.PI / 180;
+          const r = (Math.max(1.5, km) / maxKm) * R;
+          const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+
+      // Draw APRS-IS non-heard reference stations (dashed green/gray)
+      (aprsData.aprs_is_stations || []).slice(0, 60).forEach(s => {
+        if (s.rf_heard || s.distance_km > maxKm * 1.4) return;
+        const ang = (s.bearing - 90) * Math.PI / 180;
+        const r = Math.min(R, (s.distance_km / maxKm) * R);
+        const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r;
+        ctx.strokeStyle = "rgba(134,239,172,0.45)";
+        ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "rgba(134,239,172,0.6)"; ctx.font = "10px monospace";
+        ctx.fillText(String(s.src).slice(0, 9), x + 6, y + 3);
+      });
+
+      // Draw directly heard / live RF stations
+      (aprsData.stations || []).forEach(s => {
+        const ang = (s.bearing - 90) * Math.PI / 180;
+        const r = Math.min(R, (s.distance_km / maxKm) * R);
+        const x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r;
+        const hasDigi = s.digis && s.digis.some(d => d.repeated);
+        ctx.strokeStyle = hasDigi ? "rgba(245,158,11,0.65)" : "rgba(56,189,248,0.75)";
+        ctx.setLineDash(hasDigi ? [4, 4] : []);
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "18px sans-serif";
+        ctx.fillText(s.emoji, x - 9, y + 6);
+        ctx.fillStyle = "#e2e8f0"; ctx.font = "11px monospace";
+        ctx.fillText(`${s.src} (${s.distance_km}km)`, x + 10, y - 4);
+      });
+
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fca5a5"; ctx.font = "bold 12px sans-serif";
+      ctx.fillText(aprsData.home.label, cx + 10, cy + 4);
+    }
+
+    function drawTileMap() {
+      if (!aprsData || !aprsData.home) return;
+      const cv = document.getElementById("tileCanvas"), ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height, z = tileCenter.zoom;
+      ctx.fillStyle = "#0b131d"; ctx.fillRect(0, 0, W, H);
+
+      const [gLat, gLon] = wgs84ToGcj02(tileCenter.lat, tileCenter.lon);
+      const [cx, cy] = latLonToPixel(gLat, gLon, z);
+      const leftPx = cx - W / 2, topPx = cy - H / 2;
+      const minTx = Math.floor(leftPx / 256), maxTx = Math.floor((leftPx + W) / 256);
+      const minTy = Math.floor(topPx / 256), maxTy = Math.floor((topPx + H) / 256);
+
+      for (let tx = minTx; tx <= maxTx; tx++) {
+        for (let ty = minTy; ty <= maxTy; ty++) {
+          const key = `${z}/${tx}/${ty}`;
+          const dx = tx * 256 - leftPx, dy = ty * 256 - topPx;
+          let img = tileCache.get(key);
+          if (img && img.complete && img.naturalWidth > 0) {
+            ctx.drawImage(img, dx, dy);
+          } else if (!img) {
+            if (tileCache.size >= 200) {
+              const firstKey = tileCache.keys().next().value;
+              tileCache.delete(firstKey);
+            }
+            img = new Image();
+            img.crossOrigin = "anonymous";
+            img.referrerPolicy = "no-referrer";
+            const srv = ((tx + ty) & 3) + 1;
+            img.src = `https://webrd0${srv}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x=${tx}&y=${ty}&z=${z}`;
+            img.onload = () => { if (mapViewMode === "tile") drawTileMap(); };
+            tileCache.set(key, img);
+          }
+        }
+      }
+
+      const h = aprsData.home;
+      const [hgLat, hgLon] = wgs84ToGcj02(h.lat, h.lon);
+      const [hx, hy] = latLonToPixel(hgLat, hgLon, z);
+      const hsx = hx - leftPx, hsy = hy - topPx;
+
+      (aprsData.aprs_is_stations || []).forEach(s => {
+        if (s.rf_heard) return;
+        const [sgLat, sgLon] = wgs84ToGcj02(s.lat, s.lon);
+        const [px, py] = latLonToPixel(sgLat, sgLon, z);
+        const sx = px - leftPx, sy = py - topPx;
+        ctx.strokeStyle = "#22c55e";
+        ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "rgba(15,23,42,0.75)";
+        ctx.fillRect(sx + 8, sy - 10, 96, 16);
+        ctx.fillStyle = "#86efac"; ctx.font = "10px monospace";
+        ctx.fillText(String(s.src).slice(0, 10), sx + 10, sy + 2);
+      });
+
+      (aprsData.stations || []).forEach(s => {
+        const [sgLat, sgLon] = wgs84ToGcj02(s.lat, s.lon);
+        const [px, py] = latLonToPixel(sgLat, sgLon, z);
+        const sx = px - leftPx, sy = py - topPx;
+        const hasDigi = s.digis && s.digis.some(d => d.repeated);
+        ctx.strokeStyle = hasDigi ? "#f59e0b" : "#0284c7";
+        ctx.lineWidth = 2;
+        ctx.setLineDash(hasDigi ? [6, 4] : []);
+        ctx.beginPath(); ctx.moveTo(hsx, hsy); ctx.lineTo(sx, sy); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(15,23,42,0.85)";
+        ctx.fillRect(sx + 10, sy - 16, 120, 20);
+        ctx.fillStyle = "#fff"; ctx.font = "11px monospace";
+        ctx.fillText(`${s.src} ${s.distance_km}km`, sx + 14, sy - 2);
+        ctx.font = "20px sans-serif";
+        ctx.fillText(s.emoji, sx - 10, sy + 7);
+      });
+
+      ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(hsx, hsy, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "rgba(15,23,42,0.88)"; ctx.fillRect(hsx + 10, hsy - 10, 74, 20);
+      ctx.fillStyle = "#fca5a5"; ctx.font = "bold 12px sans-serif"; ctx.fillText(h.label, hsx + 14, hsy + 4);
+    }
+
+    const tc = document.getElementById("tileCanvas");
+    tc.addEventListener("mousedown", e => { isDragging = true; dragStart = [e.clientX, e.clientY]; tc.style.cursor = "grabbing"; });
+    window.addEventListener("mouseup", () => { isDragging = false; tc.style.cursor = "grab"; });
+    tc.addEventListener("mousemove", e => {
+      if (!isDragging || !dragStart || !aprsData) return;
+      const rect = tc.getBoundingClientRect();
+      const scaleX = tc.width / Math.max(1, rect.width);
+      const scaleY = tc.height / Math.max(1, rect.height);
+      const dx = (e.clientX - dragStart[0]) * scaleX;
+      const dy = (e.clientY - dragStart[1]) * scaleY;
+      dragStart = [e.clientX, e.clientY];
+      const mapScale = 256 * Math.pow(2, tileCenter.zoom);
+      tileCenter.lon -= (dx / mapScale) * 360;
+      const latRad = tileCenter.lat * Math.PI / 180;
+      tileCenter.lat = Math.max(-85.0511, Math.min(85.0511, tileCenter.lat + (dy / mapScale) * 360 * Math.cos(latRad)));
+      drawTileMap();
+    });
+    tc.addEventListener("wheel", e => {
+      e.preventDefault();
+      if (!aprsData) return;
+      tileCenter.zoom = Math.max(7, Math.min(16, tileCenter.zoom + (e.deltaY < 0 ? 1 : -1)));
+      drawTileMap();
+    }, { passive: false });
+
+    async function loadSondes(refresh = false) {
+      try {
+        const res = await api("/api/sondes/nearby" + (refresh ? "?refresh=1" : ""));
+        document.getElementById("sondesTbody").innerHTML = (res.sondes || []).map(s => `
+          <tr>
+            <td><strong>${escapeHtml(s.serial)}</strong></td>
+            <td>${escapeHtml(s.type)}</td>
+            <td><code>${s.freq_mhz ? Number(s.freq_mhz).toFixed(4) : "--"}</code></td>
+            <td>${escapeHtml(s.alt_m)} m ${s.temp_c !== null && s.temp_c !== undefined ? `/ ${escapeHtml(s.temp_c)}°C` : ""}</td>
+            <td>${s.distance_km} km · ${escapeHtml(s.dir_cn)} (${s.bearing}°)</td>
+            <td>${s.freq_mhz ? `<button data-sonde-freq="${Number(s.freq_mhz)}" data-sonde-name="${escapeHtml(s.serial)}">切频听</button>` : "-"}</td>
+          </tr>
+        `).join("") || '<tr><td colspan="6" class="muted">当前周边 500km 内暂无在空探空气球</td></tr>';
+      } catch (e) { showToast(e.message, true); }
+    }
+    document.getElementById("btnRefreshSondes").addEventListener("click", () => loadSondes(true));
+    document.getElementById("sondesTbody").addEventListener("click", (ev) => {
+      const b = ev.target.closest("button[data-sonde-freq]");
+      if (!b) return;
+      tuneTo(parseFloat(b.dataset.sondeFreq), "FM", 1, "Sonde-" + b.dataset.sondeName);
+    });
+
+    // ---- RF Audit Log & Single-Freq Watcher & Recordings ----
+    async function loadRfLog() {
+      const res = await api("/api/rflog");
+      document.getElementById("rfCnt").textContent = res.summary.total_events;
+      document.getElementById("rfDur").textContent = res.summary.total_duration_sec + "s";
+      document.getElementById("rfPeak").textContent = (res.summary.best_dbm > -130 ? res.summary.best_dbm : "--") + " dBm";
+      document.getElementById("rfTbody").innerHTML = (res.entries || []).map(x => `
+        <tr>
+          <td>${escapeHtml(x.ts_start)}</td>
+          <td>${x.duration_sec}s</td>
+          <td><code>${Number(x.freq_mhz).toFixed(4)}</code> ${escapeHtml(x.name || "")}</td>
+          <td>${escapeHtml(x.mode)}</td>
+          <td>${x.peak_dbm ?? "--"}</td>
+          <td><span class="badge ok">${escapeHtml(x.source)}</span></td>
+          <td>${x.recording ? `<audio controls preload="none" src="/api/recordings/${encodeURIComponent(x.recording)}" style="height:28px;width:190px;"></audio>` : "-"}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="7" class="muted">暂无射频活动记录</td></tr>';
+    }
+
+    document.getElementById("btnClearRfLog").addEventListener("click", async () => {
+      try {
+        await api("/api/rflog/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        loadRfLog();
+        showToast("已清空射频活动日志");
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    function renderWatcher(st) {
+      const wb = document.getElementById("watcherBadge");
+      document.getElementById("btnWatchStart").disabled = st.running;
+      document.getElementById("btnWatchStop").disabled = !st.running;
+      if (st.running) {
+        wb.className = st.active_event ? "badge ok" : "badge warn";
+        wb.innerHTML = `<span class="dot"></span>${st.active_event ? "捕获活动中!" : "守听中"} (${st.last_dbm} dBm)`;
+      } else {
+        wb.className = "badge off";
+        wb.innerHTML = '<span class="dot"></span>未运行';
+      }
+      const nfText = st.noise_floor !== null && st.noise_floor !== undefined ? st.noise_floor : "--";
+      const effText = st.effective_threshold_dbm ?? st.threshold_dbm;
+      const noiseText = st.last_noise ?? "--";
+      document.getElementById("watcherMeta").textContent =
+        `底噪 ${nfText} dBm · 实际触发线 ${effText} dBm · Noise ${noiseText} · 已捕获 ${st.events_count} 次真实活动` +
+        (st.last_error ? ` · ${st.last_error}` : "");
+    }
+
+    function startWatcherPolling() {
+      clearInterval(watcherTimer);
+      watcherTimer = setInterval(async () => {
+        if (inFlight.watcher) return;
+        inFlight.watcher = true;
+        try {
+          const w = await api("/api/watcher/state");
+          renderWatcher(w);
+          if (!w.running) { clearInterval(watcherTimer); watcherTimer = null; }
+        } catch {} finally { inFlight.watcher = false; }
+      }, 1000);
+    }
+
+    document.getElementById("btnWatchStart").addEventListener("click", async () => {
+      try {
+        const th = parseInt(document.getElementById("watchThresh").value, 10);
+        const st = await api("/api/watcher/start", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ threshold_dbm: th }),
+        });
+        renderWatcher(st);
+        startWatcherPolling();
+        refreshBgBadges();
+        showToast("已启动单频挂机审计！");
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    document.getElementById("btnWatchStop").addEventListener("click", async () => {
+      try {
+        clearInterval(watcherTimer); watcherTimer = null;
+        const st = await api("/api/watcher/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        renderWatcher(st);
+        loadRfLog();
+      } catch (e) { showToast(e.message, true); }
+    });
+
+    async function loadRecordings() {
+      const res = await api("/api/recordings");
+      const box = document.getElementById("recBox");
+      if (!res.recordings.length) {
+        box.innerHTML = '<span class="muted">暂无录音（连上蓝牙收到说话声超过 0.8 秒会自动保存）</span>';
+        return;
+      }
+      box.innerHTML = `<table><thead><tr><th>文件</th><th>时长</th><th>回放</th><th>快捷解码</th></tr></thead><tbody>` +
+        res.recordings.map(r => `
+          <tr>
+            <td><code>${escapeHtml(r.name)}</code></td>
+            <td>${r.duration_sec}s</td>
+            <td><audio controls preload="none" src="/api/recordings/${encodeURIComponent(r.name)}" style="height:30px;width:210px;"></audio></td>
+            <td>
+              <button data-dec-wav="${escapeHtml(r.name)}">🎛️ 数字解码</button>
+              <button data-sstv-wav="${escapeHtml(r.name)}">📺 解 SSTV</button>
+            </td>
+          </tr>
+        `).join("") + `</tbody></table>`;
+    }
+    document.getElementById("btnRefreshRecs").addEventListener("click", loadRecordings);
+
+    document.getElementById("recBox").addEventListener("click", async (ev) => {
+      const decBtn = ev.target.closest("button[data-dec-wav]");
+      if (decBtn) {
+        try {
+          const r = await api("/api/decoder/wav", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: decBtn.dataset.decWav }),
+          });
+          loadDecoderStatus();
+          showToast(`解码完成：共识别 ${r.decoded_count} 条数字报文`);
+        } catch (e) { showToast(e.message, true); }
+        return;
+      }
+      const sstvBtn = ev.target.closest("button[data-sstv-wav]");
+      if (sstvBtn) {
+        try {
+          const r = await api("/api/sstv/decode_recording", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: sstvBtn.dataset.sstvWav, mode: "auto" }),
+          });
+          loadSstvGallery();
+          showToast(`SSTV 解码成功：${r.item.mode}（请切到「数字解码 & SSTV 画廊」查看）`);
+        } catch (e) { showToast(e.message, true); }
+      }
+    });
+
+    // Init
+    loadPresets();
+    loadRadarProfiles();
+    loadStatus(true);
+    loadAprsMap(false);
+    loadRfLog();
+    loadRecordings();
+    loadSatStatus();
+    loadSatPasses();
+    loadDecoderStatus();
+    loadSstvGallery();
+    api("/api/radar/state").then(st => { renderRadar(st); if (st.running) startRadarPolling(); }).catch(() => {});
+    api("/api/watcher/state").then(st => { renderWatcher(st); if (st.running) startWatcherPolling(); }).catch(() => {});
+    blePollTimer = setInterval(async () => {
+      if (inFlight.ble) return;
+      inFlight.ble = true;
+      try {
+        const r = await api("/api/ble/status");
+        updateVfoUI(null, null, null, r.ble, false);
+      } catch {} finally { inFlight.ble = false; }
+    }, 1500);
+  </script>
+</body>
+</html>
