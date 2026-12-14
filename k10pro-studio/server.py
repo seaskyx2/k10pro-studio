@@ -393,6 +393,7 @@ class SingleFreqWatcher:
     def _loop(self, stop_ev: threading.Event, gen: int):
         quiet_since = None
         init_samples = []
+        last_bat_t = 0.0
         try:
             while not stop_ev.is_set():
                 try:
@@ -403,12 +404,15 @@ class SingleFreqWatcher:
                                 self.last_error = "未检测到串口"
                         stop_ev.wait(0.8)
                         continue
+                    now_bat_m = time.monotonic()
+                    ble_sq_busy = bool(self.state.ble.info().get("squelch_open"))
+                    read_bat = (not ble_sq_busy) and (last_bat_t == 0.0 or (now_bat_m - last_bat_t) >= 60.0)
                     with self.state.lock:
                         if stop_ev.is_set():
                             break
                         with F4HWNSerialClient(port) as cli:
                             m = cli.read_rssi()
-                            bat = cli.read_battery()
+                            bat = cli.read_battery() if read_bat else dict(self.state.last_bat)
                     cur = int(m["vfo_a_dbm"])
                     noise = int(m["noise"])
                     with self._data_lock:
@@ -418,7 +422,10 @@ class SingleFreqWatcher:
                         self.last_noise = noise
                         self.last_error = None
                     self.state.last_meter = m
-                    self.state.last_bat = bat
+                    if read_bat:
+                        last_bat_t = now_bat_m
+                        self.state.last_bat = bat
+                        self.state._last_bat_read_t = now_bat_m
 
                     with self._data_lock:
                         if self.noise_floor is None:
@@ -1044,11 +1051,18 @@ class BleAudioManager:
 
         try:
             addr = target_addr or self.device_addr
-            last_exc = None
-            for attempt in range(3):
-                if stop_ev.is_set() or self._gen != gen:
-                    return
+            reconnect_failures = 0
+            while not stop_ev.is_set() and not self._stop_requested and self._gen == gen:
                 try:
+                    with self._lifecycle_lock:
+                        if self._gen != gen:
+                            return
+                        self.connected = False
+                        self.connecting = True
+                        self.audio_on = False
+                        self.capturing = False
+                        self.audio_level = 0
+
                     dev = None
                     if addr:
                         dev = await BleakScanner.find_device_by_address(addr, timeout=5.0)
@@ -1057,11 +1071,8 @@ class BleAudioManager:
                             lambda d, a: (a.local_name or d.name or "").startswith("UV-K10"),
                             timeout=7.0,
                         )
-                    if not dev and attempt == 0:
-                        await asyncio.to_thread(self._release_stale_bluez, addr)
-                        await asyncio.sleep(0.8)
-                        continue
                     if not dev:
+                        await asyncio.to_thread(self._release_stale_bluez, addr)
                         raise RuntimeError("未扫描到 UV-K10 蓝牙（请在电台长按侧键2 或 MENU -> GNSS/BLE -> BLE 设为 ON）")
 
                     addr = dev.address
@@ -1100,6 +1111,7 @@ class BleAudioManager:
                         if not enabled and not stop_ev.is_set():
                             raise RuntimeError("电台未确认开启蓝牙音频 (0x07E1)，请确认电台处于开机接收状态后重试")
 
+                        reconnect_failures = 0
                         with self._lifecycle_lock:
                             if self._gen != gen:
                                 return
@@ -1124,17 +1136,38 @@ class BleAudioManager:
                                 )
                         except Exception:
                             pass
-                        if not self._stop_requested and not self.last_error:
-                            self.last_error = "蓝牙连接已断开，请重新点击连接"
-                        return
+
+                        if stop_ev.is_set() or self._stop_requested or self._gen != gen:
+                            return
+
+                        raise RuntimeError("蓝牙连接意外断开")
                 except Exception as exc:
-                    last_exc = exc
-                    if attempt == 0:
-                        await asyncio.to_thread(self._release_stale_bluez, addr)
-                    if attempt < 2 and not stop_ev.is_set():
-                        await asyncio.sleep(1.0)
-                    else:
-                        raise last_exc
+                    if stop_ev.is_set() or self._stop_requested or self._gen != gen:
+                        return
+                    reconnect_failures += 1
+                    self._flush_recording()
+                    with self._lifecycle_lock:
+                        if self._gen != gen:
+                            return
+                        self.connected = False
+                        self.audio_on = False
+                        self.capturing = False
+                        self.audio_level = 0
+                    if reconnect_failures > 5:
+                        with self._lifecycle_lock:
+                            if self._gen == gen:
+                                self.connecting = False
+                        raise exc
+                    delay = (1.5, 1.5, 3.0, 5.0, 5.0)[min(reconnect_failures - 1, 4)]
+                    with self._lifecycle_lock:
+                        if self._gen == gen:
+                            self.connecting = True
+                            self.last_error = f"蓝牙意外断开，正在第 {reconnect_failures}/5 次自动重连..."
+                    await asyncio.to_thread(self._release_stale_bluez, addr)
+                    try:
+                        await asyncio.wait_for(stop_ev.wait(), timeout=delay)
+                    except asyncio.TimeoutError:
+                        pass
         except Exception as exc:
             with self._lifecycle_lock:
                 if self._gen == gen and not self._stop_requested:
@@ -1164,6 +1197,7 @@ class RadioState:
         self.tuned = {"freq_mhz": 144.6400, "mode": "FM", "sq": 1, "name": "APRS-CN"}
         self.last_meter = {"rssi": 0, "noise": 0, "glitch": 0, "vfo_a_dbm": -130, "vfo_b_dbm": -130}
         self.last_bat = {"adc": 0, "est_voltage": 0.0}
+        self._last_bat_read_t = 0.0
         self.last_refresh = None
 
         self.station = dict(DEFAULT_STATION)
@@ -1369,13 +1403,19 @@ class RadioState:
     def meter(self) -> dict:
         if self.radar.running or self.watcher.running or self.doppler.running:
             return {"ok": True, "meter": self.last_meter, "battery": self.last_bat, "ble": self.ble.info()}
+        now_m = time.monotonic()
+        read_bat = (not self.ble.info().get("squelch_open")) and (
+            self._last_bat_read_t == 0.0 or (now_m - self._last_bat_read_t) >= 20.0
+        )
         with self.lock:
             port = find_port()
             if not port:
                 raise FileNotFoundError("未检测到电台串口")
             with F4HWNSerialClient(port) as cli:
                 self.last_meter = cli.read_rssi()
-                self.last_bat = cli.read_battery()
+                if read_bat:
+                    self.last_bat = cli.read_battery()
+                    self._last_bat_read_t = time.monotonic()
         return {"ok": True, "meter": self.last_meter, "battery": self.last_bat, "ble": self.ble.info()}
 
     def tune(self, freq_mhz: float, mode: str = "FM", sq: int = 1, name: str = "") -> dict:

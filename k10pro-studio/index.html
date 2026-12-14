@@ -192,6 +192,7 @@
         </div>
         <div class="row">
           <button class="primary" id="bleConnBtn">🔵 连接蓝牙收听</button>
+          <button id="btnTestSpeaker">🔔 测试电脑喇叭</button>
           <button id="btnTestSq">🔊 试听 2.5 秒 (开静噪)</button>
           <button id="btnBleDisc">断开</button>
           <span class="muted">音量</span>
@@ -650,6 +651,7 @@
         if (!pcmLocalActive && typeof ble.audio_level === "number") {
           setAudioMeter(ble.audio_level);
         }
+        refreshPlayerBadge();
       }
     }
 
@@ -742,7 +744,27 @@
       el.textContent = text;
     }
 
-    function ensureAudioContext() {
+    function refreshPlayerBadge() {
+      if (!pcmAbort) {
+        setPlayerBadge("off", "网页播放未启动");
+        return;
+      }
+      if (!audioCtx || audioCtx.state !== "running") {
+        setPlayerBadge("warn", "浏览器音频已挂起，请点击按钮解锁");
+        return;
+      }
+      if (!lastBleConnected) {
+        setPlayerBadge("warn", "网页就绪 · 等待蓝牙连上电台");
+        return;
+      }
+      if (pcmLocalActive) {
+        setPlayerBadge("ok", "🔊 正在播放电台声音");
+      } else {
+        setPlayerBadge("ok", "蓝牙已通 · 有信号自动出声");
+      }
+    }
+
+    async function ensureAudioContext() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AC();
@@ -755,8 +777,9 @@
         analyserNode.connect(audioCtx.destination);
       }
       if (audioCtx.state === "suspended") {
-        audioCtx.resume().catch(() => {});
+        try { await audioCtx.resume(); } catch {}
       }
+      refreshPlayerBadge();
     }
 
     function startAfVisualizer() {
@@ -819,12 +842,12 @@
 
     async function startPcmPlayer() {
       if (pcmAbort) return;
-      ensureAudioContext();
+      await ensureAudioContext();
       const ctrl = new AbortController();
       pcmAbort = ctrl;
       nextPlayTime = 0;
       let interrupted = false;
-      setPlayerBadge("ok", "网页播放已就绪");
+      refreshPlayerBadge();
       startAfVisualizer();
 
       try {
@@ -871,9 +894,11 @@
 
           if (hasSignal) {
             const rms = Math.sqrt(sumSq / sampleCount);
+            const wasActive = pcmLocalActive;
             pcmLocalActive = true;
             pcmLastMeterTs = performance.now();
             setAudioMeter(Math.min(100, Math.max(3, rms * 360)));
+            if (!wasActive) refreshPlayerBadge();
 
             if (audioCtx && audioCtx.state === "running") {
               const buf = audioCtx.createBuffer(1, sampleCount, 8000);
@@ -893,6 +918,7 @@
           } else if (pcmLocalActive && performance.now() - pcmLastMeterTs > 350) {
             pcmLocalActive = false;
             setAudioMeter(0);
+            refreshPlayerBadge();
           }
         }
       } catch (e) {
@@ -914,7 +940,7 @@
               }, waitMs);
             }
           } else {
-            setPlayerBadge("off", "网页播放未启动");
+            refreshPlayerBadge();
           }
         }
       }
@@ -928,7 +954,7 @@
       }
       pcmLocalActive = false;
       setAudioMeter(0);
-      setPlayerBadge("off", "网页播放未启动");
+      refreshPlayerBadge();
     }
 
     document.getElementById("bleVol").addEventListener("input", (ev) => {
@@ -937,9 +963,36 @@
       if (gainNode) gainNode.gain.value = Number(val) / 100.0;
     });
 
+    document.getElementById("btnTestSpeaker").addEventListener("click", async () => {
+      await ensureAudioContext();
+      if (!audioCtx || audioCtx.state !== "running" || !gainNode) {
+        showToast("浏览器未能解锁音频输出，请检查电脑音量或标签页是否被静音", true);
+        return;
+      }
+      const now = audioCtx.currentTime;
+      const notes = [[660, 0.0, 0.16], [880, 0.17, 0.19]];
+      for (const [freq, off, dur] of notes) {
+        const osc = audioCtx.createOscillator();
+        const env = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + off);
+        env.gain.setValueAtTime(0.0001, now + off);
+        env.gain.exponentialRampToValueAtTime(0.22, now + off + 0.02);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + off + dur);
+        osc.connect(env);
+        env.connect(gainNode);
+        osc.start(now + off);
+        osc.stop(now + off + dur + 0.02);
+        osc.onended = () => { try { osc.disconnect(); env.disconnect(); } catch {} };
+      }
+      setAudioMeter(65);
+      setTimeout(() => { if (!pcmLocalActive) setAudioMeter(0); }, 420);
+      showToast("🔔 已发送本地双音测试声！如果没听到请检查电脑喇叭或标签页静音");
+    });
+
     document.getElementById("bleConnBtn").addEventListener("click", async () => {
       bleUserStopped = false;
-      ensureAudioContext();
+      await ensureAudioContext();
       startPcmPlayer();
       try {
         const res = await api("/api/ble/connect", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
@@ -950,20 +1003,46 @@
 
     document.getElementById("btnTestSq").addEventListener("click", async () => {
       bleUserStopped = false;
-      ensureAudioContext();
+      await ensureAudioContext();
       if (!pcmAbort) startPcmPlayer();
       const btn = document.getElementById("btnTestSq");
       btn.disabled = true;
       try {
+        let bleRes = await api("/api/ble/status");
+        if (!bleRes.ble || !bleRes.ble.connected) {
+          showToast("蓝牙尚未连上电台，正自动重连中...");
+          await api("/api/ble/connect", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+          for (let i = 0; i < 16; i++) {
+            await new Promise(r => setTimeout(r, 500));
+            bleRes = await api("/api/ble/status");
+            updateVfoUI(null, null, null, bleRes.ble);
+            if (bleRes.ble && bleRes.ble.connected) break;
+          }
+          if (!bleRes.ble || !bleRes.ble.connected) {
+            showToast("蓝牙未连接成功，无法向电脑传声，请检查电台是否开启蓝牙", true);
+            return;
+          }
+        }
+        const beforeFrames = (bleRes.ble && bleRes.ble.frames_rx) || 0;
         const res = await api("/api/audio/test_squelch", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ seconds: 2.5 }),
         });
-        showToast(`已临时打开静噪 2.5 秒试听（结束后自动恢复静噪 ${res.restore_sq}）`);
+        showToast(`已打开静噪试听 2.5 秒（结束后恢复静噪 ${res.restore_sq}），正在检测蓝牙回传...`);
+        await new Promise(r => setTimeout(r, 2700));
+        const afterRes = await api("/api/ble/status");
+        updateVfoUI(null, null, null, afterRes.ble);
+        const afterFrames = (afterRes.ble && afterRes.ble.frames_rx) || 0;
+        const delta = afterFrames - beforeFrames;
+        if (delta > 0) {
+          showToast(`✅ 蓝牙传音正常！收到 ${delta} 帧电台音频（若未听到沙沙声，请先点「🔔 测试电脑喇叭」检查电脑音量）`);
+        } else {
+          showToast("⚠️ 电台已开静噪但发出 0 帧蓝牙音频！若固件音频采集卡住，请把对讲机电源旋钮关机再开机复位后重试", true);
+        }
       } catch (e) {
         showToast(e.message, true);
       } finally {
-        setTimeout(() => { btn.disabled = false; }, 2600);
+        btn.disabled = false;
       }
     });
 
