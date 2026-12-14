@@ -53,13 +53,26 @@ class TestK10ProtocolAndCli(unittest.TestCase):
 
     def test_backup_rejects_0xffff_crc_and_resyncs(self):
         fb = k10_backup.FrameBuffer()
-        # Fake 0xFFFF sentinel frame must be rejected
-        fake_pay = b"\xc5\x02\x02\x00\x00\x00"
+        # (a) Corrupt non-0xFFFF CRC frame must be rejected and resynced
+        bad_real = bytearray(k10_backup.frame(b"\xbd\x02\x04\x00abcd"))
+        bad_real[6] ^= 0x11
+        # (b) Mismatched inner-length 0xFFFF sentinel frame (n=6, plen=99) must be rejected and resynced
+        fake_pay = struct.pack("<HH", 0x02C5, 99) + b"\x00\x00"
         fake_wire = k10_backup.xor16(fake_pay + b"\xff\xff")
         fake_frame = b"\xab\xcd" + struct.pack("<H", len(fake_pay)) + fake_wire + b"\xdc\xba"
-        real_frame = k10_backup.frame(b"\xbd\x02\x04\x00abcd")
-        fb.push(b"\xab\xcd\x99\x99" + fake_frame + real_frame)
-        self.assertEqual(fb.fetch(), b"\xbd\x02\x04\x00abcd")
+        # (c) Valid firmware 0xFFFF response frame with matching inner length (4 + 4 == 8) must be accepted
+        fw_pay = struct.pack("<HH", 0x02BD, 4) + b"abcd"
+        fw_frame = b"\xab\xcd" + struct.pack("<H", len(fw_pay)) + k10_backup.xor16(fw_pay + b"\xff\xff") + b"\xdc\xba"
+        fb.push(b"\xab\xcd\x99\x99" + bytes(bad_real) + fake_frame + fw_frame)
+        self.assertEqual(fb.fetch(), fw_pay)
+        self.assertIsNone(fb.fetch())
+
+        # Also verify k10_proto.FrameBuffer accepts firmware 0xFFFF responses with valid inner length in k5/k10 modes
+        pfb = k10_proto.FrameBuffer()
+        for mode_name in ("k5", "k10", "auto"):
+            pfb.push(fake_frame + fw_frame)
+            self.assertEqual(pfb.fetch(crc_mode=mode_name), fw_pay)
+            self.assertIsNone(pfb.fetch(crc_mode=mode_name))
 
     def test_dfu_loader_vector_table_checks(self):
         with tempfile.TemporaryDirectory() as td:

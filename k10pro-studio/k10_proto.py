@@ -200,13 +200,15 @@ class FrameBuffer:
             payload = dec[:n]
             trail_crc = struct.unpack_from("<H", dec, n)[0]
 
-            valid = False
+            inner_ok = len(payload) >= 4 and (4 + struct.unpack_from("<H", payload, 2)[0]) in (n, n - 1)
             if crc_mode == "k5":
-                valid = (trail_crc == crc16_xmodem(payload))
+                valid = (trail_crc == crc16_xmodem(payload)) or (trail_crc == 0xFFFF and inner_ok)
             elif crc_mode == "k10":
-                valid = (trail_crc == crc16_8408(payload))
+                valid = (trail_crc == crc16_8408(payload)) or (trail_crc == 0xFFFF and inner_ok)
             else:
-                valid = (trail_crc == crc16_xmodem(payload) or trail_crc == crc16_8408(payload))
+                valid = (trail_crc in (crc16_xmodem(payload), crc16_8408(payload))) or (
+                    trail_crc == 0xFFFF and inner_ok
+                )
 
             if not valid:
                 del self.buf[:idx + 2]

@@ -12,7 +12,7 @@
 1. **`[Adversarial + Security + Review]` 刷机/装 App 脚本缺串口独占锁、全链路接收端丢弃 CRC-16、回包字段校验缺失**
    - **原位置**：`k10_dfu_flash.py:66-88, 111-130, 159-166, 230-237`、`k10_install_apps.py:68-89, 155-212`、`server.py:262-283, 1256-1267`
    - **根因**：3 个 CLI 脚本未设置 `exclusive=True` 与 `write_timeout`，可能与后台 `server.py` 并发抢占 `/dev/ttyACM0`；所有 `FrameBuffer.fetch()` 均未核对尾 CRC-16；BLE `_handle_notify()` 明文校验失败后无条件进入 XOR 回退且不检任何 CRC；`k10_install_apps.py` 对 `ID_AP_IREP/EREP/WREP/VREP` 未先判长和槽位回显；`k10_dfu_flash.py` 剥离 FWAT 后未复检 `len(img) >= 256`、`ID_PAGE_ACK` 未核对会话号 `x4`。
-   - **v4.0 修复状态**：已全部修复（见三脚本及 `k10pro-studio/k10_proto.py`、`server.py`）。
+   - **v4.0 修复状态**：已全部修复（见三脚本及 `k10pro-studio/k10_proto.py`、`server.py`）；实机联调补充：针对泉盛/F4HWN 设备→主机回包按协议填充 `0xFFFF` 尾 CRC 的硬件行为，所有串口 `FrameBuffer.fetch()` 在支持 `0xFFFF` 尾 CRC 的同时强制校验内部消息长度不变量 `4 + plen in (n, n - 1)`，防止伪造帧头/长度越界。
 
 ---
 

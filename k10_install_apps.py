@@ -87,7 +87,8 @@ class FrameBuffer:
             raw = bytes(self.buf[idx + 4:idx + 6 + n])
             dec = xor16(raw)
             payload, crc = dec[:n], struct.unpack_from("<H", dec, n)[0]
-            if crc != crc16_xmodem(payload):
+            inner_ok = len(payload) >= 4 and (4 + struct.unpack_from("<H", payload, 2)[0]) in (n, n - 1)
+            if crc != crc16_xmodem(payload) and not (crc == 0xFFFF and inner_ok):
                 del self.buf[:idx + 2]
                 continue
             del self.buf[:idx + 8 + n]
