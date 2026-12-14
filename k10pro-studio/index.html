@@ -985,20 +985,59 @@
         osc.stop(now + off + dur + 0.02);
         osc.onended = () => { try { osc.disconnect(); env.disconnect(); } catch {} };
       }
-      setAudioMeter(65);
-      setTimeout(() => { if (!pcmLocalActive) setAudioMeter(0); }, 420);
-      showToast("🔔 已发送本地双音测试声！如果没听到请检查电脑喇叭或标签页静音");
+      const tdBuf = new Float32Array(analyserNode.fftSize);
+      const tEnd = performance.now() + 450;
+      const sampleMeter = () => {
+        if (performance.now() >= tEnd) {
+          if (!pcmLocalActive) setAudioMeter(0);
+          return;
+        }
+        if (!pcmLocalActive && analyserNode) {
+          analyserNode.getFloatTimeDomainData(tdBuf);
+          let ssq = 0;
+          for (let i = 0; i < tdBuf.length; i++) ssq += tdBuf[i] * tdBuf[i];
+          const rms = Math.sqrt(ssq / tdBuf.length);
+          setAudioMeter(rms > 0.002 ? Math.min(100, rms * 360) : 0);
+        }
+        requestAnimationFrame(sampleMeter);
+      };
+      requestAnimationFrame(sampleMeter);
+      showToast("🔔 已通过真实音频链路播放双音测试声（音量条按实测电平实时跳动）");
     });
 
     document.getElementById("bleConnBtn").addEventListener("click", async () => {
       bleUserStopped = false;
       await ensureAudioContext();
       startPcmPlayer();
+      const btn = document.getElementById("bleConnBtn");
+      btn.disabled = true;
       try {
         const res = await api("/api/ble/connect", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
         updateVfoUI(null, null, null, res.ble);
-        showToast("正在连接 K10 Pro 蓝牙并启动网页音频输出...");
-      } catch (e) { showToast(e.message, true); }
+        if (res.ble && res.ble.connected) {
+          showToast(`✅ 蓝牙已真实连接 (${res.ble.device_name || "K10"})`);
+          return;
+        }
+        showToast("已下发蓝牙连接指令，正在扫描并等待电台确认 (0x07E1)...");
+        for (let i = 0; i < 24; i++) {
+          await new Promise(r => setTimeout(r, 500));
+          const st = await api("/api/ble/status");
+          updateVfoUI(null, null, null, st.ble);
+          if (st.ble && st.ble.connected) {
+            showToast(`✅ 蓝牙已真实连接 (${st.ble.device_name || "K10"})，电台已确认开启音频`);
+            return;
+          }
+          if (st.ble && !st.ble.connecting && st.ble.last_error) {
+            showToast(`❌ 蓝牙连接失败：${st.ble.last_error}`, true);
+            return;
+          }
+        }
+        showToast("⏳ 蓝牙仍在搜索重连中，请留意上方实时状态徽章", true);
+      } catch (e) {
+        showToast(e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     document.getElementById("btnTestSq").addEventListener("click", async () => {
@@ -1697,11 +1736,22 @@
 
     document.getElementById("btnToggleAprsIs").addEventListener("click", async () => {
       try {
-        const url = aprsIsActive ? "/api/aprs_is/stop" : "/api/aprs_is/start";
+        const starting = !aprsIsActive;
+        const url = starting ? "/api/aprs_is/start" : "/api/aprs_is/stop";
         const st = await api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
         renderAprsIsBadge(st);
-        setTimeout(() => loadAprsMap(false), 1800);
-        showToast(aprsIsActive ? "已开启只读 APRS-IS 视野盲区对照" : "已关闭 APRS-IS 对照");
+        if (!starting) {
+          loadAprsMap(false);
+          showToast("已关闭 APRS-IS 对照");
+          return;
+        }
+        showToast("已发起 APRS-IS 只读连接，正在等待服务器握手...");
+        setTimeout(async () => {
+          await loadAprsMap(false);
+          const s = aprsData && aprsData.aprs_is_status;
+          if (s && s.connected) showToast(`✅ APRS-IS 已真实连上 (${s.host})`);
+          else if (s && s.last_error) showToast(`❌ APRS-IS 连接失败：${s.last_error}`, true);
+        }, 1800);
       } catch (e) { showToast(e.message, true); }
     });
 
